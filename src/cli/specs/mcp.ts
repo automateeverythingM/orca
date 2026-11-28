@@ -12,6 +12,15 @@ export const MCP_COMMAND_SPECS: CommandSpec[] = [
     hidden: true
   },
   {
+    path: ['mcp', 'bridge'],
+    summary:
+      "Bridge stdio to one of this Orca's own MCP addresses (code mode for stdio-only agents)",
+    usage: 'orca mcp bridge --url <url>',
+    allowedFlags: [...LOCAL_COMMAND_FLAGS, 'url'],
+    // Fork: Orca hands it to an ACP agent that can't take MCP over HTTP; nobody types it.
+    hidden: true
+  },
+  {
     path: ['mcp', 'exec'],
     summary: "Start one of this host's command MCP servers with its saved environment",
     usage: 'orca mcp exec <id> --agent <agent> [--workspace <id> | --outside-workspace]',
