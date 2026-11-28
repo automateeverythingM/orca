@@ -179,6 +179,7 @@ export const CODEMODE_ORCA_REVIEWED_WORKSPACE: Readonly<Record<string, OrcaMetho
   'ui.mutateJiraSavedFilters': 'write',
   'ui.recordFeatureInteraction': 'write',
   'ui.setJiraQuickFilters': 'write',
+  'ui.setWorkspaceNotificationMuted': 'write',
   'workspaceCleanup.codexHistoryDiskUsage': 'write',
   'workspaceCleanup.preview': 'read',
   'workspaceCleanup.releaseCodexHistoryDiskUsage': 'write',
