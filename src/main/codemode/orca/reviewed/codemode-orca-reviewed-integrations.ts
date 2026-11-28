@@ -18,6 +18,7 @@ export const CODEMODE_ORCA_REVIEWED_INTEGRATIONS: Readonly<Record<string, OrcaMe
   'connector.slackMirror.post': 'destructive',
   'connector.slackMirror.set': 'destructive',
   'connector.slackMirror.status': 'read',
+  'connector.wakeReplyPlace': 'write',
   'google.calendar.calendars': 'write',
   'google.calendar.create': 'destructive',
   'google.calendar.delete': 'destructive',

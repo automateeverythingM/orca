@@ -1,6 +1,7 @@
 // The Learn writer's reply: only ever parsed as one JSON object and checked field by field, so
 // nothing the writer says (or was told by recorded data) can do more than fill these fields.
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { CodemodeLearnDraft } from '../../../../shared/codemode/codemode-learn-types'
 import {
   CODEMODE_LIB_MAX_BYTES,
@@ -33,27 +34,31 @@ const SANDBOX_GLOBALS: ReadonlySet<string> = new Set(
 )
 const MAX_CANDIDATES = 20
 
-const paramSchema = z.object({
-  name: z.string().regex(PARAM_NAME),
-  type: z.string().max(200).nullish(),
-  description: z.string().max(500).nullish()
-})
+const paramSchema = lazyZodSchema(() =>
+  z.object({
+    name: z.string().regex(PARAM_NAME),
+    type: z.string().max(200).nullish(),
+    description: z.string().max(500).nullish()
+  })
+)
 
-const replySchema = z.object({
-  worth: z.literal(true),
-  name: z.string().min(1),
-  description: z.string().trim().min(1).max(500),
-  params: z.array(paramSchema).max(20),
-  body: z
-    .string()
-    .min(1)
-    .max(CODEMODE_LIB_MAX_BYTES / 2),
-  sample_args: z.record(z.string(), z.unknown()),
-  expect: z.array(z.string().min(1).max(500)).min(1).max(3),
-  calls_saved: z.number().finite().nonnegative(),
-  scope: z.enum(['project', 'global']),
-  why: z.string().max(2000).default('')
-})
+const replySchema = lazyZodSchema(() =>
+  z.object({
+    worth: z.literal(true),
+    name: z.string().min(1),
+    description: z.string().trim().min(1).max(500),
+    params: z.array(paramSchema).max(20),
+    body: z
+      .string()
+      .min(1)
+      .max(CODEMODE_LIB_MAX_BYTES / 2),
+    sample_args: z.record(z.string(), z.unknown()),
+    expect: z.array(z.string().min(1).max(500)).min(1).max(3),
+    calls_saved: z.number().finite().nonnegative(),
+    scope: z.enum(['project', 'global']),
+    why: z.string().max(2000).default('')
+  })
+)
 
 /** End index (exclusive) of the balanced `{…}` starting at `start`, strings and escapes respected. */
 function objectEnd(text: string, start: number): number {

@@ -1,5 +1,6 @@
 import type { ElicitationRequest, ElicitationResult } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { AgentJournalQuestionItem } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentSessionPromptResponse } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import { wholeFormElicitationPresentation } from '../../../acp/requests/acp-form-elicitation'
@@ -29,10 +30,15 @@ export function claudeElicitationPresentation(
     : null
 }
 
-const acceptedFormSchema = z.object({
-  action: z.literal('accept'),
-  content: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]))
-})
+const acceptedFormSchema = lazyZodSchema(() =>
+  z.object({
+    action: z.literal('accept'),
+    content: z.record(
+      z.string(),
+      z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+    )
+  })
+)
 
 /** The form's own answer mapping; anything but an accepted form declines. */
 export function claudeElicitationResult(

@@ -3,6 +3,7 @@ import type {
   CodemodeConnectorWiring,
   CodemodeLaunchInput,
   CodemodeOrcaRpc,
+  CodemodeOrcaRpcSource,
   CodemodeSessionContext
 } from './codemode-service-types'
 import {
@@ -99,4 +100,20 @@ export function createLaunchSession(deps: CodemodeLaunchSessionDeps): CodemodeSe
     ...(learn ? { onCall: learn.onCall, onFinish: learn.onFinish } : {}),
     ...(deps.workerPath ? { workerPath: deps.workerPath } : {})
   })
+}
+
+/** The runtime access a launch opens with; a loader that fails leaves this chat without `orca.*`. */
+export async function resolveCodemodeOrcaRpc(
+  source: CodemodeOrcaRpcSource | undefined,
+  log: (message: string, error?: unknown) => void
+): Promise<CodemodeOrcaRpc | undefined> {
+  if (typeof source !== 'function') {
+    return source
+  }
+  try {
+    return await source()
+  } catch (error) {
+    log('Orca methods did not load; this chat launches without orca.*', error)
+    return undefined
+  }
 }

@@ -38,6 +38,7 @@ export const CODEMODE_ORCA_REVIEWED_BROWSER: Readonly<Record<string, OrcaMethodL
   'browser.grab.cancel': 'write',
   'browser.grab.captureSelection': 'read',
   'browser.grab.extractHover': 'write',
+  'browser.grab.pickedPresent': 'write',
   'browser.grab.setMode': 'write',
   'browser.highlight': 'write',
   'browser.hover': 'write',

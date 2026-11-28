@@ -2,7 +2,6 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { OWNER_RPC_CALLER_SCOPE } from '../../runtime/rpc/callers/rpc-caller-scope'
 import { RpcDispatcher } from '../../runtime/rpc/dispatcher'
 import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
-import { setProcessCodemodeOrcaRpc } from '../codemode-process-service'
 import type { CodemodeOrcaRpc } from '../codemode-service-types'
 
 /**
@@ -22,9 +21,4 @@ export function codemodeOrcaRuntimeRpc(runtime: OrcaRuntimeService): CodemodeOrc
       return dispatcher.dispatch(request, options)
     }
   }
-}
-
-/** Gives code-mode chats `orca.*` over this process's runtime; called where the runtime is composed. */
-export function connectCodemodeToOrcaRuntime(runtime: OrcaRuntimeService): void {
-  setProcessCodemodeOrcaRpc(codemodeOrcaRuntimeRpc(runtime))
 }

@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { writeFile } from 'node:fs/promises'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 
 type User = { id: string; email: string; name: string; groups: string[]; credits: number }
 
@@ -41,7 +42,7 @@ const server = new McpServer({ name: 'fake-crm', version: '1.0.0' })
 
 server.registerTool(
   'find_user',
-  { description: 'Find a user by email', inputSchema: { email: z.string() } },
+  { description: 'Find a user by email', inputSchema: { email: lazyZodSchema(() => z.string()) } },
   async ({ email }) => {
     const user = users.get(email)
     return user ? text(user) : { ...text(`no user ${email}`), isError: true }
@@ -49,7 +50,10 @@ server.registerTool(
 )
 server.registerTool(
   'update_user',
-  { description: 'Rename a user', inputSchema: { user_id: z.string(), name: z.string() } },
+  {
+    description: 'Rename a user',
+    inputSchema: { user_id: lazyZodSchema(() => z.string()), name: lazyZodSchema(() => z.string()) }
+  },
   async ({ user_id, name }) =>
     withUser(user_id, (user) => {
       user.name = name
@@ -57,7 +61,13 @@ server.registerTool(
 )
 server.registerTool(
   'add_to_group',
-  { description: 'Add a user to a group', inputSchema: { user_id: z.string(), group: z.string() } },
+  {
+    description: 'Add a user to a group',
+    inputSchema: {
+      user_id: lazyZodSchema(() => z.string()),
+      group: lazyZodSchema(() => z.string())
+    }
+  },
   async ({ user_id, group }) =>
     withUser(user_id, (user) => {
       user.groups.push(group)
@@ -67,7 +77,10 @@ server.registerTool(
   'add_credits',
   {
     description: 'Add credits to a user',
-    inputSchema: { user_id: z.string(), amount: z.number() }
+    inputSchema: {
+      user_id: lazyZodSchema(() => z.string()),
+      amount: lazyZodSchema(() => z.number())
+    }
   },
   async ({ user_id, amount }) =>
     withUser(user_id, (user) => {
@@ -78,7 +91,7 @@ server.registerTool(
   'structured_user',
   {
     description: 'Find a user by email, as structured content',
-    inputSchema: { email: z.string() }
+    inputSchema: { email: lazyZodSchema(() => z.string()) }
   },
   async ({ email }) => {
     const user = users.get(email)

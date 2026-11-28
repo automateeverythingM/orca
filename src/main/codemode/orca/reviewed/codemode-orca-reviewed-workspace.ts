@@ -4,6 +4,7 @@
 import type { OrcaMethodLabel } from '../codemode-orca-method-policy'
 
 export const CODEMODE_ORCA_REVIEWED_WORKSPACE: Readonly<Record<string, OrcaMethodLabel>> = {
+  'bitbucket.status': 'read',
   'diagnostics.memory': 'read',
   'environment.doctor': 'write',
   'files.browseServerDir': 'write',
@@ -42,6 +43,8 @@ export const CODEMODE_ORCA_REVIEWED_WORKSPACE: Readonly<Record<string, OrcaMetho
   'files.stat': 'read',
   'files.statTerminalArtifact': 'read',
   'files.unwatch': 'write',
+  'files.uploadBegin': 'write',
+  'files.uploadCommit': 'write',
   'files.write': 'write',
   'files.writeBase64': 'write',
   'files.writeBase64Chunk': 'write',

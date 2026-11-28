@@ -13,6 +13,8 @@ import type { CodemodeHttpServer } from './server/codemode-http-server'
 
 /** Orca's runtime methods and dispatcher; each launched chat gets its own access over them. */
 export type CodemodeOrcaRpc = Pick<OrcaRpcAccessDeps, 'methods' | 'dispatch'>
+/** Orca's runtime access, or a loader for it that runs on a code-mode chat's first launch. */
+export type CodemodeOrcaRpcSource = CodemodeOrcaRpc | (() => Promise<CodemodeOrcaRpc>)
 
 /** A chat's worktree and workspace ids as its live session record says now. */
 export type CodemodeSessionContext = (
@@ -65,7 +67,7 @@ export type CodemodeServiceOptions = {
   /** Serves connectors to agents directly; default is the process's tool relay. */
   relay?: ConnectorRelay
   /** Orca's runtime as `orca.*` in scripts; absent, `orca.*` calls fail. */
-  orcaRpc?: CodemodeOrcaRpc
+  orcaRpc?: CodemodeOrcaRpcSource
   /** A chat's worktree/workspace ids for `orca.context()`, read per call. */
   sessionContext?: CodemodeSessionContext
   /** Tests only: home for global saved functions and their trust/usage files. */

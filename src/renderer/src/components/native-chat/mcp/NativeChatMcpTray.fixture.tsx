@@ -66,6 +66,7 @@ function fixture(
     manageable?: boolean
     codemodeErrors?: Record<string, string>
     codemode?: CodemodeSessionConnectorView[]
+    agentLabel?: string
   } = {}
 ) {
   return defineFixture({
@@ -92,6 +93,7 @@ function fixture(
             failure: null,
             ...state
           }}
+          agentLabel={options.agentLabel ?? 'Claude Code'}
           runtime={options.runtime ?? 'local'}
           run={() => {}}
           retry={() => {}}
@@ -188,4 +190,30 @@ export const orcaServers = fixture(
     ]
   },
   { manageable: true }
+)
+
+// Before the first message: the servers its next start gets, under the line saying so.
+export const orcaServersAtRest = fixture(
+  {
+    result: { status: 'not-running' },
+    servers: [
+      server('Linear', 'not-started', { source: 'orca', canToggle: false }),
+      server('Sentry', 'needs-auth', { source: 'orca', canToggle: false }),
+      server('github', 'not-started', { source: 'project', canToggle: false }),
+      server('playwright', 'disabled', { source: 'user', canToggle: false })
+    ]
+  },
+  { manageable: true }
+)
+
+// A running agent that doesn't report how its servers are doing.
+export const unreportedServers = fixture(
+  {
+    servers: [
+      server('Linear', 'unreported', { source: 'orca', canToggle: false }),
+      server('Context7', 'unreported', { source: 'orca', canToggle: false }),
+      server('figma', 'unreported', { source: 'user', canToggle: false })
+    ]
+  },
+  { manageable: true, agentLabel: 'Gemini CLI' }
 )

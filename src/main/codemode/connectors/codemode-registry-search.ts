@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 export type RegistryEntry = {
   name: string
@@ -15,24 +16,32 @@ const REGISTRY_URL = 'https://registry.modelcontextprotocol.io/v0.1/servers'
 const REGISTRY_TIMEOUT_MS = 15_000
 const DEFAULT_LIMIT = 20
 
-const headerSchema = z.object({ name: z.string(), isSecret: z.boolean().optional() })
-const remoteSchema = z.object({
-  type: z.string(),
-  url: z.string(),
-  headers: z.array(headerSchema).optional()
-})
-const serverSchema = z.object({
-  name: z.string(),
-  title: z.string().optional(),
-  description: z.string().optional(),
-  remotes: z.array(remoteSchema).optional(),
-  icons: z.array(z.object({ src: z.string() })).optional()
-})
-const pageSchema = z.object({
-  servers: z.array(z.unknown()).optional(),
-  metadata: z.object({ nextCursor: z.string().optional() }).optional()
-})
-const wrapperSchema = z.object({ server: serverSchema })
+const headerSchema = lazyZodSchema(() =>
+  z.object({ name: z.string(), isSecret: z.boolean().optional() })
+)
+const remoteSchema = lazyZodSchema(() =>
+  z.object({
+    type: z.string(),
+    url: z.string(),
+    headers: z.array(headerSchema).optional()
+  })
+)
+const serverSchema = lazyZodSchema(() =>
+  z.object({
+    name: z.string(),
+    title: z.string().optional(),
+    description: z.string().optional(),
+    remotes: z.array(remoteSchema).optional(),
+    icons: z.array(z.object({ src: z.string() })).optional()
+  })
+)
+const pageSchema = lazyZodSchema(() =>
+  z.object({
+    servers: z.array(z.unknown()).optional(),
+    metadata: z.object({ nextCursor: z.string().optional() }).optional()
+  })
+)
+const wrapperSchema = lazyZodSchema(() => z.object({ server: serverSchema }))
 
 type Remote = z.infer<typeof remoteSchema>
 

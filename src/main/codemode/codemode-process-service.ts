@@ -1,7 +1,9 @@
 import { CodemodeService } from './codemode-service'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type {
   CodemodeConnectorWiring,
   CodemodeOrcaRpc,
+  CodemodeOrcaRpcSource,
   CodemodeServiceOptions
 } from './codemode-service-types'
 import { CodemodeConnectorAuth } from './connectors/codemode-connector-auth'
@@ -9,7 +11,7 @@ import { CodemodeConnectorPool } from './connectors/codemode-connector-pool'
 import { CodemodeConnectorStore } from './connectors/codemode-connector-store'
 
 let processService: CodemodeService | null = null
-let processOrcaRpc: CodemodeOrcaRpc | undefined
+let processOrcaRpc: CodemodeOrcaRpcSource | undefined
 
 async function openDefaultConnectors(): Promise<CodemodeConnectorWiring> {
   const store = await CodemodeConnectorStore.open()
@@ -30,7 +32,26 @@ export function processCodemodeService(opts?: CodemodeServiceOptions): CodemodeS
 }
 
 /** Orca's runtime for the process's service, whether or not a chat has created it yet. */
-export function setProcessCodemodeOrcaRpc(orcaRpc: CodemodeOrcaRpc): void {
+export function setProcessCodemodeOrcaRpc(orcaRpc: CodemodeOrcaRpcSource): void {
   processOrcaRpc = orcaRpc
   processService?.setOrcaRpc(orcaRpc)
+}
+
+/**
+ * Gives code-mode chats `orca.*` over this process's runtime; called where the runtime is composed.
+ * Every method's module loads on the first code-mode launch, not at startup (upstream lazy-loads
+ * most RPC groups).
+ */
+export function connectCodemodeToOrcaRuntime(runtime: OrcaRuntimeService): void {
+  let loading: Promise<CodemodeOrcaRpc> | undefined
+  setProcessCodemodeOrcaRpc(() => {
+    loading ??= import('./orca/codemode-orca-runtime-wiring')
+      .then(({ codemodeOrcaRuntimeRpc }) => codemodeOrcaRuntimeRpc(runtime))
+      .catch((error: unknown) => {
+        // A later launch tries again.
+        loading = undefined
+        throw error
+      })
+    return loading
+  })
 }

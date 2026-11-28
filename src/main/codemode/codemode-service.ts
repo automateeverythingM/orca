@@ -1,11 +1,11 @@
 import type { BotToolServer } from '../../shared/bot-tools'
 import { botToolRelay } from '../bots/tool-relay/bot-tool-relay'
-import { createLaunchSession } from './codemode-launch-session'
+import { createLaunchSession, resolveCodemodeOrcaRpc } from './codemode-launch-session'
 import type {
   CodemodeConnectorWiring,
   CodemodeInnerCallListener,
   CodemodeLaunchInput,
-  CodemodeOrcaRpc,
+  CodemodeOrcaRpcSource,
   CodemodeServerHost,
   CodemodeServiceOptions,
   CodemodeSessionConnector,
@@ -57,7 +57,7 @@ export class CodemodeService {
   private startFailureLogged = false
   private readonly relay: ConnectorRelay
   private removeRelayRoute: (() => void) | null = null
-  private orcaRpc: CodemodeOrcaRpc | undefined
+  private orcaRpc: CodemodeOrcaRpcSource | undefined
   private readonly lib: CodemodeLibRecords
   private readonly learnStores: ReturnType<typeof workerLearnStore>
   private readonly learn: CodemodeLearnRecorder
@@ -108,7 +108,7 @@ export class CodemodeService {
   }
 
   /** Orca's runtime for launches from now on; a launched chat keeps the access it opened with. */
-  setOrcaRpc(orcaRpc: CodemodeOrcaRpc): void {
+  setOrcaRpc(orcaRpc: CodemodeOrcaRpcSource): void {
     this.orcaRpc = orcaRpc
   }
 
@@ -143,13 +143,14 @@ export class CodemodeService {
       const { lib, signatures } = await openChatLib(input.root, this.lib, (message, error) =>
         this.log(`${message} for session ${sessionId}`, error)
       )
+      const orcaRpc = await resolveCodemodeOrcaRpc(this.orcaRpc, this.log)
       const session = createLaunchSession({
         input,
         specs,
         wiring,
         connectorsOff: () => this.connectorsOff(sessionId),
         trustedServers: this.opts.trustedServers ?? (() => []),
-        ...(this.orcaRpc ? { orcaRpc: this.orcaRpc } : {}),
+        ...(orcaRpc ? { orcaRpc } : {}),
         ...(this.opts.sessionContext ? { sessionContext: this.opts.sessionContext } : {}),
         lib,
         onEvent: (event) => this.emit(sessionId, event),

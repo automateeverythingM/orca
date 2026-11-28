@@ -7,7 +7,7 @@ import type { McpServer } from '../generated/acp-protocol.generated'
 import { botToolsOffInstruction } from '../../bots/bot-launch-tools'
 import { withSessionMcpToolsEnv } from '../../mcp-servers/session-mcp-tools'
 import { deliverHostMcpServersBesideConfig } from '../../mcp-servers/session-host-mcp-delivery'
-import { acpBotMcpServers } from '../../bots/bot-tools-acp'
+import { acpLaunchServers } from '../../bots/bot-tools-acp'
 import { overlayEnvironmentVariables } from '../../../shared/shell/launch/environment-overlay'
 
 import {
@@ -76,6 +76,10 @@ export type AcpStructuredLaunch = StructuredAgentCommand & {
   mcpServers?: McpServer[]
   /** Of those, the ones Orca serves (code mode), offered only to an agent that takes MCP over HTTP. */
   orcaMcpServerNames?: readonly string[]
+  /** Carries grants that end with this app (a bot's tool-relay token), so it can't outlive it. */
+  appBoundGrants?: true
+  /** `mcpServerSetKey` of the servers Orca delivered, not the agent's own (its config's). */
+  toolsKey?: string
   /** The saved model the launch line carries. */
   launchModel?: string
   /** The launched program's version, when its check or managed release names it. */
@@ -204,7 +208,7 @@ export function acpStructuredLaunchPart(
     // PATH may have changed since chat creation.
     const launchVersion = await checkAcpLaunchVersion(
       spec,
-      { command, prefixArgs, cwd, env },
+      { command, prefixArgs, cwd, env, chat: identity.sessionId },
       roots.length > 0,
       deps.probeVersion
     )
@@ -262,13 +266,16 @@ export function acpStructuredLaunchPart(
     const instructions = delivered.launch
     const visualsLoaded = skillLoaded ?? (delivered.visuals ? visuals : null)
     const fullAccess = basis.permissionMode === 'full-access'
+    // The host list's never shares a name with the agent's own (above).
+    // A loader that needs the agent's version reads nothing without it (a kept agent's launch).
+    const ownRead = !spec.ownMcpServers || (launchedVersion ?? null) !== null
     // An agent that ignores a session's servers gets none, Orca's own (code mode) included.
-    const botServers = spec.botToolsOff ? [] : acpBotMcpServers(tools)
-    // On a shared name the bot's server wins; the host list's never shares one (above).
-    const mcpServers = [
-      ...botServers,
-      ...ownServers.filter((own) => !botServers.some((bot) => bot.name === own.name))
-    ]
+    const { mcpServers, toolsKey } = await acpLaunchServers(
+      tools,
+      ownServers,
+      spec.botToolsOff,
+      ownRead
+    )
     const head = agentSessionProviderHandleChainHead(record.providerHandleChain)
     // A load restores the conversation's own model, and a stale role there would stop the agent
     // before it opens; resumed chats apply their model through the session instead.
@@ -301,6 +308,9 @@ export function acpStructuredLaunchPart(
         ...(mcpServers.length > 0 ? { mcpServers } : {}),
         // Named even when no server goes out, so the chat can say code mode didn't reach this agent.
         ...(tools.orcaServerNames.length > 0 ? { orcaMcpServerNames: tools.orcaServerNames } : {}),
+        ...(toolsKey ? { toolsKey } : {}),
+        // A token this app's tool relay issued for this run ends with it, so the agent does too.
+        ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         ...(model ? { launchModel: model } : {}),
         ...(launchedVersion ? { version: launchedVersion } : {}),
         ...(movedHome ? { launchedAccountHome: movedHome } : {}),

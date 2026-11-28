@@ -30,7 +30,7 @@ import {
   type RelayTarget
 } from './bot-tool-relay-routes'
 import { RelaySessions, SESSION_ENDED, sessionScope } from './bot-tool-relay-sessions'
-import { answerSignInNeeded, answerUnavailable } from './bot-tool-relay-sign-in-answer'
+import * as answers from './bot-tool-relay-sign-in-answer'
 import {
   sendUpstream,
   streamUpstreamResponse,
@@ -236,7 +236,7 @@ export class BotToolRelay {
   private async forward(
     req: IncomingMessage,
     res: ServerResponse,
-    { callerKey, folder, entry: credentialId, route }: RelayTarget,
+    { callerKey, scope: folderScope, folder, entry: credentialId, route }: RelayTarget,
     signal: AbortSignal
   ): Promise<void> {
     const body = req.method === 'POST' ? await readBody(req) : undefined
@@ -248,15 +248,18 @@ export class BotToolRelay {
     let upstream: Response
     for (let tries = 1; ; tries += 1) {
       if (answer.kind === 'sign-in-needed') {
-        answerSignInNeeded(req, res, body, route?.signInNeeded?.(credentialId))
+        answers.answerSignInNeeded(req, res, body, route?.signInNeeded?.(credentialId))
         return
       }
       if (answer.kind === 'unavailable') {
-        answerUnavailable(req, res, body)
+        answers.answerUnavailable(req, res, body)
         return
       }
-      if (answer.kind === 'missing') {
-        throw new RelayRefusal(404, route?.missing ?? 'This bot has no such tool.')
+      if (answer.kind === 'missing' || answer.kind === 'unreadable') {
+        if (route) {
+          throw new RelayRefusal(404, route.missing ?? 'This bot has no such tool.')
+        }
+        return answers.answerToolGone(req, res, body, folderScope ?? 'bot', answer.kind)
       }
       // Bots' and the host list's saved headers adopt an unknown session, as they always have.
       this.sessions.check(req, scope, answer, route ? route.adoptsUnknownSessions === true : true)
@@ -269,7 +272,7 @@ export class BotToolRelay {
       await upstream.body?.cancel()
       if (tries === 2 || answer.bearer === undefined) {
         // A token fresh from the app, or a saved one, was refused: only a new sign-in helps.
-        answerSignInNeeded(req, res, body, route?.signInNeeded?.(credentialId))
+        answers.answerSignInNeeded(req, res, body, route?.signInNeeded?.(credentialId))
         return
       }
       answer = await this.ask(source, { ...request, rejected: answer.bearer })

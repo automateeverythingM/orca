@@ -6,6 +6,7 @@ import type { BotToolCredentialSource } from '../tool-oauth/bot-tool-credential-
 import {
   MCP_HOST_LIST_RELAY_OWNER,
   relayToolPath,
+  type RelayFolders,
   type RelayGrants,
   type RelayToolPath
 } from './bot-tool-relay-grants'
@@ -64,6 +65,8 @@ export type RelayTarget = {
   /** The credential id, or `process:<id>` for a command server. */
   entry: string
   process?: string
+  /** Which of a grant's folders the target is under; absent for an added route's. */
+  scope?: keyof RelayFolders
   /** A token many sessions share: only this computer's limits bound its calls. */
   shared: boolean
   /** An added route family (code mode's connectors); absent for bots' and the host list's tools. */
@@ -103,6 +106,7 @@ export function grantTarget(
   }
   return {
     callerKey: botCallerKey(grant.owner),
+    scope: match.scope,
     folder,
     entry: match.process === undefined ? match.credentialId : `process:${match.process}`,
     ...(match.process === undefined ? {} : { process: match.process }),
