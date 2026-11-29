@@ -7,6 +7,7 @@ import type {
 } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { TUI_AGENT_CONFIG } from '../../../../shared/agent-launch/catalog/tui-agent-config'
+import { externalTicketKey } from '../../../../shared/project-kanban/project-kanban-pull-filters'
 import type {
   KanbanTicket,
   TicketSessionRole
@@ -15,9 +16,11 @@ import { useAppStore } from '@/store/index'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { CreateTicketDialog } from './CreateTicketDialog'
+import { ImportTicketsDialog } from './ImportTicketsDialog'
 import { KanbanTicketDetailDialog } from './KanbanTicketDetailDialog'
 import { ProjectKanbanColumnsView } from './ProjectKanbanColumnsView'
 import { ProjectKanbanHeader } from './ProjectKanbanHeader'
+import { ProjectKanbanProjectStrip } from './ProjectKanbanProjectStrip'
 import { ProjectKanbanSourcesDialog } from './ProjectKanbanSourcesDialog'
 import { ProjectKanbanToolbar } from './ProjectKanbanToolbar'
 import { refreshSingleTicketContext } from './project-kanban-sync-actions'
@@ -54,6 +57,7 @@ export function ProjectKanbanBoardView({
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [createDefaultStageId, setCreateDefaultStageId] = useState('todo')
+  const [importDialogOpen, setImportDialogOpen] = useState(false)
   const [sourcesDialogOpen, setSourcesDialogOpen] = useState(false)
   const [sourcesInitialTab, setSourcesInitialTab] = useState<'jira' | 'notion' | 'stages'>('jira')
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null)
@@ -65,8 +69,10 @@ export function ProjectKanbanBoardView({
 
   const {
     visibleRepos,
+    activeWorktreeRepoId,
     selectedRepo,
     setSelectedRepoId,
+    boards,
     board,
     saveBoard,
     query,
@@ -127,9 +133,15 @@ export function ProjectKanbanBoardView({
       if (!board) {
         return
       }
+      const target = board.tickets.find((item) => item.id === ticketId)
+      const dismissed = new Set(board.dismissedExternalIds ?? [])
+      if (target?.externalId && (target.source === 'jira' || target.source === 'notion')) {
+        dismissed.add(externalTicketKey(target.source, target.externalId))
+      }
       void saveBoard({
         ...board,
-        tickets: board.tickets.filter((item) => item.id !== ticketId)
+        tickets: board.tickets.filter((item) => item.id !== ticketId),
+        ...(dismissed.size > 0 ? { dismissedExternalIds: [...dismissed] } : {})
       })
       toast.success(t('projectKanban.toast.removed', 'Removed ticket from board'))
     },
@@ -218,12 +230,11 @@ export function ProjectKanbanBoardView({
         <ProjectKanbanHeader
           headerLeading={headerLeading}
           headerActions={headerActions}
-          visibleRepos={visibleRepos}
           selectedRepo={selectedRepo}
           board={board}
           syncing={syncing}
           hasConnectedSources={hasConnectedSources}
-          onSelectRepo={setSelectedRepoId}
+          onImport={() => setImportDialogOpen(true)}
           onSync={() => void handleSyncAll()}
           onOpenSources={() => openSourcesTab('jira')}
           onOpenCreate={() => {
@@ -231,6 +242,15 @@ export function ProjectKanbanBoardView({
             setCreateDialogOpen(true)
           }}
           onClose={onClose}
+        />
+
+        <ProjectKanbanProjectStrip
+          repos={visibleRepos}
+          selectedRepoId={selectedRepo?.id ?? null}
+          activeWorkspaceRepoId={activeWorktreeRepoId}
+          boards={boards}
+          agentCards={snapshot.cards}
+          onSelectRepo={setSelectedRepoId}
         />
 
         {board ? (
@@ -264,10 +284,12 @@ export function ProjectKanbanBoardView({
             projectName={selectedRepo.displayName}
             ticketsByStage={ticketsByStage}
             hasSearchQuery={query.trim().length > 0}
+            hasConnectedSources={hasConnectedSources}
             liveCardsByPaneKey={liveCardsByPaneKey}
             liveCardsByTabId={liveCardsByTabId}
             worktreeBranchById={worktreeBranchById}
             onOpenSources={(tab) => openSourcesTab(tab)}
+            onOpenImport={() => setImportDialogOpen(true)}
             onOpenCreate={(stageId) => {
               setCreateDefaultStageId(stageId)
               setCreateDialogOpen(true)
@@ -289,6 +311,13 @@ export function ProjectKanbanBoardView({
               stages={board.stages}
               defaultStageId={createDefaultStageId}
               onCreate={handleCreateTicket}
+            />
+            <ImportTicketsDialog
+              open={importDialogOpen}
+              onOpenChange={setImportDialogOpen}
+              board={board}
+              projectName={selectedRepo.displayName}
+              onOpenSources={(tab) => openSourcesTab(tab)}
             />
             <ProjectKanbanSourcesDialog
               open={sourcesDialogOpen}

@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 
 type NotionSourceConfigTabProps = {
   notionStatus: NotionConnectionStatus
@@ -34,6 +35,13 @@ type NotionSourceConfigTabProps = {
   onPickNotionDb: (dbId: string) => void
   notionStatusProp: string
   onNotionStatusPropChange: (value: string) => void
+  notionAvailableStatuses: readonly string[]
+  notionIncludedStatuses: readonly string[]
+  onToggleNotionStatus: (statusName: string) => void
+  notionAssigneeFilter: string
+  onNotionAssigneeFilterChange: (value: string) => void
+  notionLabelFilter: string
+  onNotionLabelFilterChange: (value: string) => void
   notionSyncBack: boolean
   onNotionSyncBackChange: (sync: boolean) => void
 }
@@ -55,6 +63,13 @@ export function NotionSourceConfigTab({
   onPickNotionDb,
   notionStatusProp,
   onNotionStatusPropChange,
+  notionAvailableStatuses,
+  notionIncludedStatuses,
+  onToggleNotionStatus,
+  notionAssigneeFilter,
+  onNotionAssigneeFilterChange,
+  notionLabelFilter,
+  onNotionLabelFilterChange,
   notionSyncBack,
   onNotionSyncBackChange
 }: NotionSourceConfigTabProps): React.JSX.Element {
@@ -96,7 +111,7 @@ export function NotionSourceConfigTab({
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3">
       <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 text-xs font-medium">
@@ -181,40 +196,97 @@ export function NotionSourceConfigTab({
         )}
       </div>
 
-      <div className="space-y-1.5">
-        <Label variant="settings" htmlFor="kanban-notion-db-id">
-          {t('projectKanban.sources.notionDbUrlLabel', 'Database URL or ID')}
-        </Label>
-        <Input
-          id="kanban-notion-db-id"
-          variant="code"
-          placeholder={t(
-            'projectKanban.sources.notionDbUrlPlaceholder',
-            'https://www.notion.so/... or 32-character database ID'
-          )}
-          value={notionDbInput}
-          onChange={(event) => {
-            onNotionDbInputChange(event.target.value)
-            if (event.target.value.trim()) {
-              onNotionEnabledChange(true)
-            }
-          }}
-        />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label variant="settings" htmlFor="kanban-notion-db-id">
+            {t('projectKanban.sources.notionDbUrlLabel', 'Database URL or ID')}
+          </Label>
+          <Input
+            id="kanban-notion-db-id"
+            variant="code"
+            placeholder={t(
+              'projectKanban.sources.notionDbUrlPlaceholder',
+              'https://www.notion.so/... or 32-character database ID'
+            )}
+            value={notionDbInput}
+            onChange={(event) => {
+              onNotionDbInputChange(event.target.value)
+              if (event.target.value.trim()) {
+                onNotionEnabledChange(true)
+              }
+            }}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label variant="settings" htmlFor="kanban-notion-status-prop">
+            {t(
+              'projectKanban.sources.notionStatusPropLabel',
+              'Status Property Name (auto-detected if blank)'
+            )}
+          </Label>
+          <Input
+            id="kanban-notion-status-prop"
+            placeholder={t('projectKanban.sources.notionStatusPropPlaceholder', 'Status')}
+            value={notionStatusProp}
+            onChange={(event) => onNotionStatusPropChange(event.target.value)}
+          />
+        </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label variant="settings" htmlFor="kanban-notion-status-prop">
-          {t(
-            'projectKanban.sources.notionStatusPropLabel',
-            'Status Property Name (auto-detected if blank)'
-          )}
-        </Label>
-        <Input
-          id="kanban-notion-status-prop"
-          placeholder={t('projectKanban.sources.notionStatusPropPlaceholder', 'Status')}
-          value={notionStatusProp}
-          onChange={(event) => onNotionStatusPropChange(event.target.value)}
-        />
+      {notionAvailableStatuses.length > 0 ? (
+        <div className="space-y-1.5">
+          <Label variant="settings">
+            {t(
+              'projectKanban.sources.notionStatusFilterLabel',
+              'Statuses to pull (none selected = pull all)'
+            )}
+          </Label>
+          <div className="flex flex-wrap gap-1.5">
+            {notionAvailableStatuses.map((statusName) => {
+              const active = notionIncludedStatuses.includes(statusName)
+              return (
+                <button
+                  key={statusName}
+                  type="button"
+                  onClick={() => onToggleNotionStatus(statusName)}
+                  className={cn(
+                    'rounded-full border px-2 py-0.5 text-2xs transition-colors',
+                    active
+                      ? 'border-foreground/35 bg-accent font-medium text-foreground'
+                      : 'border-border/70 text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+                  )}
+                >
+                  {statusName}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label variant="settings" htmlFor="kanban-notion-assignee">
+            {t('projectKanban.sources.assigneeFilterLabel', 'Assignee filter (optional)')}
+          </Label>
+          <Input
+            id="kanban-notion-assignee"
+            placeholder={t('projectKanban.sources.assigneeFilterPlaceholder', 'e.g. Marko')}
+            value={notionAssigneeFilter}
+            onChange={(event) => onNotionAssigneeFilterChange(event.target.value)}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label variant="settings" htmlFor="kanban-notion-tag">
+            {t('projectKanban.sources.tagFilterLabel', 'Tag filter (optional)')}
+          </Label>
+          <Input
+            id="kanban-notion-tag"
+            placeholder={t('projectKanban.sources.tagFilterPlaceholder', 'e.g. backend')}
+            value={notionLabelFilter}
+            onChange={(event) => onNotionLabelFilterChange(event.target.value)}
+          />
+        </div>
       </div>
 
       <div className="flex items-center justify-between rounded-lg border border-border/70 px-3 py-2">

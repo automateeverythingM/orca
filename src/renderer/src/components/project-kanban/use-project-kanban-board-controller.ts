@@ -34,6 +34,9 @@ export function useProjectKanbanBoardController(
   )
 
   const [selectedRepoId, setSelectedRepoId] = useState<string>(() => {
+    if (activeWorktreeRepoId) {
+      return activeWorktreeRepoId
+    }
     try {
       const saved = window.localStorage.getItem(SELECTED_PROJECT_STORAGE_KEY)
       if (saved) {
@@ -42,7 +45,7 @@ export function useProjectKanbanBoardController(
     } catch {
       // Ignore storage errors.
     }
-    return activeWorktreeRepoId ?? visibleRepos[0]?.id ?? ''
+    return visibleRepos[0]?.id ?? ''
   })
 
   useEffect(() => {
@@ -67,7 +70,7 @@ export function useProjectKanbanBoardController(
     [visibleRepos, selectedRepoId]
   )
 
-  const { getBoard, saveBoard } = useProjectKanbanBoards()
+  const { boards, getBoard, saveBoard } = useProjectKanbanBoards()
   const board = useMemo(
     () => (selectedRepo ? getBoard(selectedRepo.id) : null),
     [selectedRepo, getBoard]
@@ -167,7 +170,7 @@ export function useProjectKanbanBoardController(
         return
       }
       setSyncing(true)
-      try {
+      const runSync = async (): Promise<void> => {
         let current = activeBoard
         let totalAdded = 0
         let totalUpdated = 0
@@ -204,17 +207,18 @@ export function useProjectKanbanBoardController(
             )
           )
         }
-      } finally {
-        setSyncing(false)
       }
+      await runSync().finally(() => setSyncing(false))
     },
     [board, onOpenSourcesFallback, t]
   )
 
   return {
     visibleRepos,
+    activeWorktreeRepoId,
     selectedRepo,
     setSelectedRepoId,
+    boards,
     board,
     saveBoard,
     query,

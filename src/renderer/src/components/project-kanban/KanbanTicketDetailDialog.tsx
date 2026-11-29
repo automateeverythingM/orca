@@ -26,6 +26,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { cn } from '@/lib/class-names'
 import { TicketGroupedSessionsSection } from './TicketGroupedSessionsSection'
 
@@ -121,13 +122,9 @@ export function KanbanTicketDetailDialog({
     }
   }
 
-  const handleRefresh = async (): Promise<void> => {
+  const handleRefresh = (): void => {
     setRefreshing(true)
-    try {
-      await onRefreshContext(ticket.id)
-    } finally {
-      setRefreshing(false)
-    }
+    void onRefreshContext(ticket.id).finally(() => setRefreshing(false))
   }
 
   return (
@@ -171,7 +168,7 @@ export function KanbanTicketDetailDialog({
                     variant="outline"
                     size="xs"
                     disabled={refreshing}
-                    onClick={() => void handleRefresh()}
+                    onClick={handleRefresh}
                   >
                     <RefreshCw className={cn('size-3', refreshing && 'animate-spin')} />
                     {t('projectKanban.detail.refresh', 'Refresh')}
@@ -183,7 +180,14 @@ export function KanbanTicketDetailDialog({
                     variant="ghost-muted"
                     size="icon-xs"
                     aria-label={t('projectKanban.card.openExternal', 'Open external ticket')}
-                    onClick={() => window.open(ticket.externalUrl, '_blank', 'noopener,noreferrer')}
+                    onClick={(event) => {
+                      if (ticket.externalUrl) {
+                        void openAppHttpLink(ticket.externalUrl, {
+                          worktreeId: ticket.worktreeId ?? null,
+                          event: event.nativeEvent
+                        })
+                      }
+                    }}
                   >
                     <ExternalLink className="size-3.5" />
                   </Button>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FolderKanban, Plus } from 'lucide-react'
+import { Download, FolderKanban, Plus } from 'lucide-react'
 import type {
   DashboardCard,
   DashboardRevealAgentArgs
@@ -8,6 +8,7 @@ import type {
   KanbanTicket,
   ProjectKanbanBoard
 } from '../../../../shared/project-kanban/project-kanban-types'
+import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -18,10 +19,12 @@ type ProjectKanbanColumnsViewProps = {
   projectName: string
   ticketsByStage: ReadonlyMap<string, KanbanTicket[]>
   hasSearchQuery: boolean
+  hasConnectedSources: boolean
   liveCardsByPaneKey: ReadonlyMap<string, DashboardCard>
   liveCardsByTabId: ReadonlyMap<string, DashboardCard>
   worktreeBranchById: ReadonlyMap<string, string>
   onOpenSources: (tab: 'jira' | 'notion') => void
+  onOpenImport: () => void
   onOpenCreate: (stageId: string) => void
   onSelectTicket: (ticket: KanbanTicket) => void
   onCopyContext: (ticket: KanbanTicket) => void
@@ -35,10 +38,12 @@ export function ProjectKanbanColumnsView({
   projectName,
   ticketsByStage,
   hasSearchQuery,
+  hasConnectedSources,
   liveCardsByPaneKey,
   liveCardsByTabId,
   worktreeBranchById,
   onOpenSources,
+  onOpenImport,
   onOpenCreate,
   onSelectTicket,
   onCopyContext,
@@ -65,17 +70,36 @@ export function ProjectKanbanColumnsView({
           <p className="max-w-md text-xs text-muted-foreground">
             {t(
               'projectKanban.empty.setupBody',
-              'Pull tickets from Jira or Notion — or create a task directly — then group Coding, Review, QA, Critique, and E2E agent sessions inside each ticket.'
+              'Configure Jira or Notion filters for this project, pick tickets to import, or create a task directly — then group Coding, Review, QA, Critique, and E2E sessions inside each ticket.'
             )}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenSources('jira')}>
-            {t('projectKanban.empty.connectJira', 'Connect Jira')}
-          </Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenSources('notion')}>
-            {t('projectKanban.empty.connectNotion', 'Connect Notion')}
-          </Button>
+          {hasConnectedSources ? (
+            <Button type="button" variant="secondary" size="sm" onClick={onOpenImport}>
+              <Download className="size-3.5" />
+              {t('projectKanban.empty.browseImport', 'Browse & Import Tickets')}
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenSources('jira')}
+              >
+                {t('projectKanban.empty.connectJira', 'Connect Jira')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenSources('notion')}
+              >
+                {t('projectKanban.empty.connectNotion', 'Connect Notion')}
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             size="sm"
@@ -94,6 +118,18 @@ export function ProjectKanbanColumnsView({
       {board.stages.map((stage) => {
         const stageTickets = ticketsByStage.get(stage.id) ?? []
         const isDropTarget = dragOverStageId === stage.id
+        let activeSessionsInStage = 0
+        for (const ticket of stageTickets) {
+          for (const session of ticket.sessions) {
+            const card =
+              (session.paneKey ? liveCardsByPaneKey.get(session.paneKey) : undefined) ??
+              liveCardsByTabId.get(session.tabId)
+            if (card?.bucket === 'working' || card?.bucket === 'attention') {
+              activeSessionsInStage += 1
+            }
+          }
+        }
+
         return (
           <section
             key={stage.id}
@@ -121,14 +157,20 @@ export function ProjectKanbanColumnsView({
               }
             }}
             className={cn(
-              'flex min-w-[272px] flex-1 flex-col rounded-xl border bg-muted/30 transition-colors',
+              'flex min-w-[276px] flex-1 flex-col rounded-xl border bg-muted/30 transition-colors',
               isDropTarget ? 'border-foreground/40 bg-accent/40' : 'border-border/60'
             )}
           >
-            <header className="flex items-center gap-2 px-3 py-2">
+            <header className="flex items-center gap-2 border-b border-border/40 px-3 py-2">
               <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {stage.label}
               </span>
+              {activeSessionsInStage > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-background px-1.5 py-px text-3xs tabular-nums text-foreground/80">
+                  <AgentStateDot state="working" className="size-1.5" />
+                  {activeSessionsInStage}
+                </span>
+              ) : null}
               <span className="ml-auto rounded-full bg-background px-1.5 text-2xs tabular-nums text-muted-foreground">
                 {stageTickets.length}
               </span>
@@ -145,9 +187,9 @@ export function ProjectKanbanColumnsView({
               </Button>
             </header>
 
-            <div className="scrollbar-sleek min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-2">
+            <div className="scrollbar-sleek min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
               {stageTickets.length === 0 ? (
-                <p className="px-1 py-2 text-2xs text-muted-foreground">
+                <p className="px-1.5 py-2 text-2xs text-muted-foreground">
                   {t('dashboardPopout.bucket.empty', 'None')}
                 </p>
               ) : (

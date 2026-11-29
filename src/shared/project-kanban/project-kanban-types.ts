@@ -82,10 +82,15 @@ export type KanbanTicket = {
   lastSyncedAt?: number
 }
 
+export type JiraPullScope = 'assigned' | 'active_sprint' | 'open' | 'custom_jql'
+
 export type ProjectJiraSourceConfig = {
   enabled: boolean
   siteId?: string
   projectKey: string
+  pullScope?: JiraPullScope
+  excludeDone?: boolean
+  labelFilter?: string
   jql?: string
   statusMap: Record<string, string>
   syncStatusBack: boolean
@@ -98,6 +103,10 @@ export type ProjectNotionSourceConfig = {
   databaseTitle?: string
   statusProperty?: string
   statusPropertyType?: 'status' | 'select'
+  availableStatuses?: string[]
+  includedStatuses?: string[]
+  assigneeFilter?: string
+  labelFilter?: string
   statusMap: Record<string, string>
   syncStatusBack: boolean
   lastSyncedAt?: number
@@ -109,6 +118,8 @@ export type ProjectKanbanBoard = {
   jiraSource?: ProjectJiraSourceConfig
   notionSource?: ProjectNotionSourceConfig
   tickets: KanbanTicket[]
+  /** External ticket keys (`jira:PROJ-12`, `notion:<id>`) dismissed from auto-sync. */
+  dismissedExternalIds?: string[]
   updatedAt: number
 }
 

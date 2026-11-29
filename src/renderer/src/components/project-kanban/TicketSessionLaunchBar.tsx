@@ -63,22 +63,18 @@ export function TicketSessionLaunchBar({
   )
   const [launching, setLaunching] = useState(false)
 
-  const handleLaunch = async (): Promise<void> => {
+  const handleLaunch = (): void => {
     if (!launchWorktreeId) {
       return
     }
     setLaunching(true)
-    try {
-      await onLaunchSession({
-        role: launchRole,
-        customRoleLabel: customRole,
-        agent: launchAgent,
-        worktreeId: launchWorktreeId,
-        autoSubmit: false
-      })
-    } finally {
-      setLaunching(false)
-    }
+    void onLaunchSession({
+      role: launchRole,
+      customRoleLabel: customRole,
+      agent: launchAgent,
+      worktreeId: launchWorktreeId,
+      autoSubmit: false
+    }).finally(() => setLaunching(false))
   }
 
   return (
@@ -163,7 +159,7 @@ export function TicketSessionLaunchBar({
           type="button"
           size="xs"
           disabled={launching || !launchWorktreeId}
-          onClick={() => void handleLaunch()}
+          onClick={handleLaunch}
         >
           {launching ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}
           {t('projectKanban.sessions.start', 'Start Session')}

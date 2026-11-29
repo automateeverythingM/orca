@@ -166,14 +166,17 @@ export function mergePulledExternalTickets(
   board: ProjectKanbanBoard,
   incoming: readonly ExternalTicketUpsertInput[],
   statusMap?: Record<string, string>,
-  now = Date.now()
-): { board: ProjectKanbanBoard; added: number; updated: number } {
+  now = Date.now(),
+  options: { respectDismissed?: boolean } = {}
+): { board: ProjectKanbanBoard; added: number; updated: number; skippedDismissed: number } {
   const existingByExternal = new Map<string, KanbanTicket>()
   for (const ticket of board.tickets) {
     if (ticket.externalId) {
       existingByExternal.set(`${ticket.source}:${ticket.externalId}`, ticket)
     }
   }
+  const dismissedSet = new Set(board.dismissedExternalIds ?? [])
+  const respectDismissed = options.respectDismissed === true
 
   const stageMaxOrder = new Map<string, number>()
   for (const ticket of board.tickets) {
@@ -185,11 +188,19 @@ export function mergePulledExternalTickets(
 
   let added = 0
   let updated = 0
+  let skippedDismissed = 0
   const nextTickets = [...board.tickets]
 
   for (const item of incoming) {
     const lookupKey = `${item.source}:${item.externalId}`
     const existing = existingByExternal.get(lookupKey)
+    if (!existing && respectDismissed && dismissedSet.has(lookupKey)) {
+      skippedDismissed += 1
+      continue
+    }
+    if (!respectDismissed && dismissedSet.has(lookupKey)) {
+      dismissedSet.delete(lookupKey)
+    }
     const inferredStageId = inferStageIdFromExternalStatus(
       item.externalStatus,
       board.stages,
@@ -252,10 +263,14 @@ export function mergePulledExternalTickets(
     board: {
       ...board,
       tickets: nextTickets,
+      ...(dismissedSet.size > 0
+        ? { dismissedExternalIds: [...dismissedSet] }
+        : { dismissedExternalIds: undefined }),
       updatedAt: now
     },
     added,
-    updated
+    updated,
+    skippedDismissed
   }
 }
 

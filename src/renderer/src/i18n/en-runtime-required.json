@@ -3597,8 +3597,8 @@
       "sessionCount_one": "{{count}} session",
       "sessionCount_other": "{{count}} sessions"
     },
-    "ticketCount_one": "{{count}} ticket",
-    "ticketCount_other": "{{count}} tickets"
+    "headerSummary_one": "{{project}} · {{count}} ticket",
+    "headerSummary_other": "{{project}} · {{count}} tickets"
   },
   "projectViews": {
     "error": {

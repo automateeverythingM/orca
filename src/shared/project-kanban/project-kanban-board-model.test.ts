@@ -6,6 +6,7 @@ import {
   mergePulledExternalTickets,
   normalizeNotionDatabaseId
 } from './project-kanban-board-model'
+import { buildJiraPullJql, filterNotionPulledTickets } from './project-kanban-pull-filters'
 import { DEFAULT_KANBAN_STAGES } from './project-kanban-types'
 
 describe('project-kanban-board-model', () => {
@@ -120,5 +121,96 @@ describe('project-kanban-board-model', () => {
     expect(prompt).toContain('Local QA checklist + edge cases')
     expect(prompt).toContain('**Coding:** Coding session')
     expect(prompt).toContain('**QA:** QA session')
+  })
+
+  it('builds transparent JQL from Jira pull rules and filters Notion rows accurately', () => {
+    expect(
+      buildJiraPullJql({
+        enabled: true,
+        projectKey: 'ENG',
+        pullScope: 'assigned',
+        excludeDone: true,
+        labelFilter: 'backend',
+        statusMap: {},
+        syncStatusBack: false
+      })
+    ).toBe(
+      'project = "ENG" AND assignee = currentUser() AND statusCategory != Done AND labels = "backend" ORDER BY updated DESC'
+    )
+
+    expect(
+      buildJiraPullJql({
+        enabled: true,
+        projectKey: 'ENG',
+        pullScope: 'active_sprint',
+        excludeDone: false,
+        statusMap: {},
+        syncStatusBack: false
+      })
+    ).toBe('project = "ENG" AND sprint in openSprints() ORDER BY updated DESC')
+
+    const filtered = filterNotionPulledTickets(
+      [
+        {
+          externalId: 'p1',
+          externalKey: 'N-1',
+          externalUrl: '',
+          title: 'Active task',
+          description: '',
+          externalStatus: 'In Progress',
+          assignee: 'Marko',
+          labels: ['frontend'],
+          updatedAt: 1
+        },
+        {
+          externalId: 'p2',
+          externalKey: 'N-2',
+          externalUrl: '',
+          title: 'Archived task',
+          description: '',
+          externalStatus: 'Done',
+          assignee: 'Marko',
+          labels: ['frontend'],
+          updatedAt: 1
+        }
+      ],
+      {
+        enabled: true,
+        databaseId: 'db',
+        includedStatuses: ['To Do', 'In Progress'],
+        assigneeFilter: 'marko',
+        statusMap: {},
+        syncStatusBack: false
+      }
+    )
+    expect(filtered.map((t) => t.externalId)).toEqual(['p1'])
+  })
+
+  it('respects dismissedExternalIds on auto-sync but allows explicit re-import', () => {
+    const board = {
+      ...createEmptyProjectBoard('repo-1'),
+      dismissedExternalIds: ['jira:ENG-9']
+    }
+    const incoming = [
+      {
+        source: 'jira' as const,
+        externalId: 'ENG-9',
+        externalKey: 'ENG-9',
+        title: 'Previously dismissed',
+        description: '',
+        labels: []
+      }
+    ]
+    const autoSync = mergePulledExternalTickets(board, incoming, undefined, 1000, {
+      respectDismissed: true
+    })
+    expect(autoSync.added).toBe(0)
+    expect(autoSync.skippedDismissed).toBe(1)
+
+    const manualImport = mergePulledExternalTickets(board, incoming, undefined, 2000, {
+      respectDismissed: false
+    })
+    expect(manualImport.added).toBe(1)
+    expect(manualImport.board.dismissedExternalIds).toBeUndefined()
   })
 })

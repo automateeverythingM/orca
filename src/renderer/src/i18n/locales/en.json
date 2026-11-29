@@ -31903,11 +31903,25 @@
       "notionSyncBackTitle": "Sync stage moves back to Notion",
       "notionSyncBackHelp": "Update the Notion page’s Status property when dragging cards across columns.",
       "title": "Sources & Stages · {{project}}",
-      "description": "Connect Jira or a Notion database to pull tickets into this project’s Kanban board, or customize progress stages.",
+      "description": "Configure per-project Jira/Notion pull rules or customize progress stages.",
       "tabJira": "Jira",
       "tabNotion": "Notion",
       "tabStages": "Stages ({{count}})",
-      "saveAndSync": "Save & Sync"
+      "saveAndSync": "Save & Sync",
+      "jiraPullScopeLabel": "Which tickets to pull",
+      "scopeAssigned": "Assigned to me",
+      "scopeActiveSprint": "Active sprint",
+      "scopeOpen": "All project issues",
+      "scopeCustomJql": "Custom JQL",
+      "labelFilterLabel": "Label filter (optional)",
+      "labelFilterPlaceholder": "e.g. frontend",
+      "excludeDoneLabel": "Exclude Done",
+      "queryPreview": "Active JQL Query",
+      "notionStatusFilterLabel": "Statuses to pull (none selected = pull all)",
+      "assigneeFilterLabel": "Assignee filter (optional)",
+      "assigneeFilterPlaceholder": "e.g. Marko",
+      "tagFilterLabel": "Tag filter (optional)",
+      "tagFilterPlaceholder": "e.g. backend"
     },
     "stages": {
       "moveUp": "Move stage up",
@@ -31929,7 +31943,8 @@
       "sessionCount_one": "{{count}} session",
       "sessionCount_other": "{{count}} sessions",
       "workingCount": "{{count}} working",
-      "needsYouCount": "{{count}} needs you"
+      "needsYouCount": "{{count}} needs you",
+      "hasLocalNotes": "Has local context notes"
     },
     "detail": {
       "externalStatus": "External: {{status}}",
@@ -31966,28 +31981,28 @@
       "copyFailed": "Could not copy ticket context to clipboard.",
       "sessionStarted": "Started {{role}} session ({{agent}})",
       "synced": "Synced tickets ({{added}} added, {{updated}} updated)",
-      "saveFailed": "Failed to save Kanban board."
+      "saveFailed": "Failed to save Kanban board.",
+      "notionNoDatabase": "Select a Notion database first."
     },
     "empty": {
       "noRepoTitle": "Add a project to start a Kanban board",
       "noRepoBody": "Each repository or folder workspace gets its own board with Jira/Notion sync and grouped agent sessions per ticket.",
       "setupTitle": "Set up Kanban for {{project}}",
-      "setupBody": "Pull tickets from Jira or Notion — or create a task directly — then group Coding, Review, QA, Critique, and E2E agent sessions inside each ticket.",
+      "setupBody": "Configure Jira or Notion filters for this project, pick tickets to import, or create a task directly — then group Coding, Review, QA, Critique, and E2E sessions inside each ticket.",
       "connectJira": "Connect Jira",
       "connectNotion": "Connect Notion",
-      "createFirst": "Create First Ticket"
+      "createFirst": "Create First Ticket",
+      "browseImport": "Browse & Import Tickets"
     },
     "column": {
       "addToStage": "Add ticket to {{stage}}"
     },
     "title": "Project Kanban",
-    "ticketCount_one": "{{count}} ticket",
-    "ticketCount_other": "{{count}} tickets",
     "action": {
       "sync": "Sync",
-      "connectSources": "Connect Jira / Notion",
       "sources": "Sources",
-      "ticket": "Ticket"
+      "ticket": "Ticket",
+      "import": "Import"
     },
     "filter": {
       "all": "All",
@@ -32019,6 +32034,27 @@
       "chooseWorkspace": "Choose workspace",
       "start": "Start Session",
       "needWorktree": "Create a worktree or folder workspace in this project first to launch a session."
+    },
+    "import": {
+      "toastSuccess": "Imported {{added}} new, updated {{updated}}",
+      "title": "Import Tickets · {{project}}",
+      "description": "Preview matching tickets from Jira or Notion and choose which ones to add to this project board.",
+      "editFilters": "Filter Rules",
+      "jiraNotConfigured": "Jira is not enabled for this project yet.",
+      "notionNotConfigured": "Notion is not enabled for this project yet.",
+      "searchPlaceholder": "Filter by key, title, status, or assignee…",
+      "selectAllNew": "Select new",
+      "clearSelection": "Clear",
+      "loading": "Fetching tickets…",
+      "empty": "No tickets match the current project filter rules.",
+      "onBoard": "On board",
+      "submit": "Import Selected ({{count}})"
+    },
+    "headerSummary_one": "{{project}} · {{count}} ticket",
+    "headerSummary_other": "{{project}} · {{count}} tickets",
+    "projects": {
+      "stripLabel": "Project boards",
+      "activeBadge": "Active"
     }
   }
 }

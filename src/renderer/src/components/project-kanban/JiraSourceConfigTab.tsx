@@ -1,5 +1,11 @@
+import { useMemo } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { JiraConnectionStatus, JiraProject } from '../../../../shared/jira/jira-types'
+import {
+  buildJiraPullJql,
+  isJiraPullScope
+} from '../../../../shared/project-kanban/project-kanban-pull-filters'
+import type { JiraPullScope } from '../../../../shared/project-kanban/project-kanban-types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,6 +27,12 @@ type JiraSourceConfigTabProps = {
   onJiraEnabledChange: (enabled: boolean) => void
   jiraProjectKey: string
   onJiraProjectKeyChange: (key: string) => void
+  jiraPullScope: JiraPullScope
+  onJiraPullScopeChange: (scope: JiraPullScope) => void
+  jiraExcludeDone: boolean
+  onJiraExcludeDoneChange: (exclude: boolean) => void
+  jiraLabelFilter: string
+  onJiraLabelFilterChange: (label: string) => void
   jiraJql: string
   onJiraJqlChange: (jql: string) => void
   jiraSyncBack: boolean
@@ -43,6 +55,12 @@ export function JiraSourceConfigTab({
   onJiraEnabledChange,
   jiraProjectKey,
   onJiraProjectKeyChange,
+  jiraPullScope,
+  onJiraPullScopeChange,
+  jiraExcludeDone,
+  onJiraExcludeDoneChange,
+  jiraLabelFilter,
+  onJiraLabelFilterChange,
   jiraJql,
   onJiraJqlChange,
   jiraSyncBack,
@@ -57,6 +75,29 @@ export function JiraSourceConfigTab({
   onConnectJira
 }: JiraSourceConfigTabProps): React.JSX.Element {
   const t = useTranslate()
+
+  const previewJql = useMemo(
+    () =>
+      buildJiraPullJql({
+        enabled: jiraEnabled,
+        projectKey: jiraProjectKey,
+        pullScope: jiraPullScope,
+        excludeDone: jiraExcludeDone,
+        labelFilter: jiraLabelFilter,
+        jql: jiraJql,
+        statusMap: {},
+        syncStatusBack: jiraSyncBack
+      }),
+    [
+      jiraEnabled,
+      jiraProjectKey,
+      jiraPullScope,
+      jiraExcludeDone,
+      jiraLabelFilter,
+      jiraJql,
+      jiraSyncBack
+    ]
+  )
 
   if (jiraLoading) {
     return (
@@ -117,7 +158,7 @@ export function JiraSourceConfigTab({
   }
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-3">
       <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/25 px-3 py-2">
         <div className="space-y-0.5">
           <div className="text-xs font-medium">
@@ -140,61 +181,131 @@ export function JiraSourceConfigTab({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label variant="settings" htmlFor="kanban-jira-project">
-          {t('projectKanban.sources.jiraProjectLabel', 'Jira Project')}
-        </Label>
-        {jiraProjects.length > 0 ? (
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label variant="settings" htmlFor="kanban-jira-project">
+            {t('projectKanban.sources.jiraProjectLabel', 'Jira Project')}
+          </Label>
+          {jiraProjects.length > 0 ? (
+            <Select
+              value={jiraProjectKey || '__custom__'}
+              onValueChange={(value) => {
+                if (value !== '__custom__') {
+                  onJiraProjectKeyChange(value)
+                  onJiraEnabledChange(true)
+                }
+              }}
+            >
+              <SelectTrigger
+                id="kanban-jira-project"
+                size="sm"
+                density="compact"
+                className="w-full"
+              >
+                <SelectValue
+                  placeholder={t(
+                    'projectKanban.sources.jiraProjectPlaceholder',
+                    'Choose a Jira project'
+                  )}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {jiraProjects.map((project) => (
+                  <SelectItem key={project.id} value={project.key}>
+                    <span className="font-mono">{project.key}</span> — {project.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <Input
+              id="kanban-jira-project"
+              variant="code"
+              placeholder={t('projectKanban.sources.jiraKeyPlaceholder', 'e.g. ENG')}
+              value={jiraProjectKey}
+              onChange={(event) => onJiraProjectKeyChange(event.target.value)}
+            />
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label variant="settings" htmlFor="kanban-jira-scope">
+            {t('projectKanban.sources.jiraPullScopeLabel', 'Which tickets to pull')}
+          </Label>
           <Select
-            value={jiraProjectKey || '__custom__'}
+            value={jiraPullScope}
             onValueChange={(value) => {
-              if (value !== '__custom__') {
-                onJiraProjectKeyChange(value)
-                onJiraEnabledChange(true)
+              if (isJiraPullScope(value)) {
+                onJiraPullScopeChange(value)
               }
             }}
           >
-            <SelectTrigger id="kanban-jira-project" size="sm" density="compact" className="w-full">
-              <SelectValue
-                placeholder={t(
-                  'projectKanban.sources.jiraProjectPlaceholder',
-                  'Choose a Jira project'
-                )}
-              />
+            <SelectTrigger id="kanban-jira-scope" size="sm" density="compact" className="w-full">
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {jiraProjects.map((project) => (
-                <SelectItem key={project.id} value={project.key}>
-                  <span className="font-mono">{project.key}</span> — {project.name}
-                </SelectItem>
-              ))}
+              <SelectItem value="assigned">
+                {t('projectKanban.sources.scopeAssigned', 'Assigned to me')}
+              </SelectItem>
+              <SelectItem value="active_sprint">
+                {t('projectKanban.sources.scopeActiveSprint', 'Active sprint')}
+              </SelectItem>
+              <SelectItem value="open">
+                {t('projectKanban.sources.scopeOpen', 'All project issues')}
+              </SelectItem>
+              <SelectItem value="custom_jql">
+                {t('projectKanban.sources.scopeCustomJql', 'Custom JQL')}
+              </SelectItem>
             </SelectContent>
           </Select>
-        ) : (
-          <Input
-            id="kanban-jira-project"
-            variant="code"
-            placeholder={t('projectKanban.sources.jiraKeyPlaceholder', 'e.g. ENG')}
-            value={jiraProjectKey}
-            onChange={(event) => onJiraProjectKeyChange(event.target.value)}
-          />
-        )}
+        </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label variant="settings" htmlFor="kanban-jira-jql">
-          {t('projectKanban.sources.jiraJqlLabel', 'Custom JQL (optional)')}
-        </Label>
-        <Input
-          id="kanban-jira-jql"
-          variant="code"
-          placeholder={t(
-            'projectKanban.sources.jiraJqlPlaceholder',
-            'e.g. project = "ENG" AND sprint in openSprints() ORDER BY updated DESC'
-          )}
-          value={jiraJql}
-          onChange={(event) => onJiraJqlChange(event.target.value)}
-        />
+      {jiraPullScope === 'custom_jql' ? (
+        <div className="space-y-1.5">
+          <Label variant="settings" htmlFor="kanban-jira-jql">
+            {t('projectKanban.sources.jiraJqlLabel', 'Custom JQL (optional)')}
+          </Label>
+          <Input
+            id="kanban-jira-jql"
+            variant="code"
+            placeholder={t(
+              'projectKanban.sources.jiraJqlPlaceholder',
+              'e.g. project = "ENG" AND sprint in openSprints() ORDER BY updated DESC'
+            )}
+            value={jiraJql}
+            onChange={(event) => onJiraJqlChange(event.target.value)}
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label variant="settings" htmlFor="kanban-jira-label-filter">
+              {t('projectKanban.sources.labelFilterLabel', 'Label filter (optional)')}
+            </Label>
+            <Input
+              id="kanban-jira-label-filter"
+              placeholder={t('projectKanban.sources.labelFilterPlaceholder', 'e.g. frontend')}
+              value={jiraLabelFilter}
+              onChange={(event) => onJiraLabelFilterChange(event.target.value)}
+            />
+          </div>
+          <div className="flex items-end justify-between rounded-lg border border-border/70 px-3 py-2">
+            <span className="text-xs font-medium">
+              {t('projectKanban.sources.excludeDoneLabel', 'Exclude Done')}
+            </span>
+            <Switch checked={jiraExcludeDone} onCheckedChange={onJiraExcludeDoneChange} />
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-1">
+        <div className="text-3xs font-medium uppercase tracking-wider text-muted-foreground">
+          {t('projectKanban.sources.queryPreview', 'Active JQL Query')}
+        </div>
+        <div className="rounded-md border border-border/60 bg-muted/35 px-2.5 py-1.5 font-mono text-3xs break-all text-muted-foreground">
+          {previewJql}
+        </div>
       </div>
 
       <div className="flex items-center justify-between rounded-lg border border-border/70 px-3 py-2">

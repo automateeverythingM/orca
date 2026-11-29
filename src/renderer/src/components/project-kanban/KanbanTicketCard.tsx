@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Copy,
   ExternalLink,
+  FileText,
   GitBranch,
   Layers,
   MoreHorizontal,
@@ -33,6 +34,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { cn } from '@/lib/class-names'
 
 type KanbanTicketCardProps = {
@@ -95,7 +97,8 @@ export const KanbanTicketCard = memo(function KanbanTicketCard({
     let working = 0
     let attention = 0
     let done = 0
-    const resolved = ticket.sessions.map((session) => {
+    const resolved: { session: TicketSessionLink; card: DashboardCard | undefined }[] = []
+    for (const session of ticket.sessions) {
       const card = resolveLiveCard(session, liveCardsByPaneKey, liveCardsByTabId)
       if (card) {
         if (card.bucket === 'working') {
@@ -106,8 +109,8 @@ export const KanbanTicketCard = memo(function KanbanTicketCard({
           done += 1
         }
       }
-      return { session, card }
-    })
+      resolved.push({ session, card })
+    }
     return { resolved, working, attention, done }
   }, [ticket.sessions, liveCardsByPaneKey, liveCardsByTabId])
 
@@ -188,8 +191,13 @@ export const KanbanTicketCard = memo(function KanbanTicketCard({
                   variant="ghost-muted"
                   size="icon-xs"
                   aria-label={t('projectKanban.card.openExternal', 'Open external ticket')}
-                  onClick={() => {
-                    window.open(ticket.externalUrl, '_blank', 'noopener,noreferrer')
+                  onClick={(event) => {
+                    if (ticket.externalUrl) {
+                      void openAppHttpLink(ticket.externalUrl, {
+                        worktreeId: ticket.worktreeId ?? null,
+                        event: event.nativeEvent
+                      })
+                    }
                   }}
                 >
                   <ExternalLink className="size-3" />
@@ -330,6 +338,18 @@ export const KanbanTicketCard = memo(function KanbanTicketCard({
                 defaultValue_one: '{{count}} session'
               })}
         </span>
+        {ticket.contextNotes.trim() ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-flex items-center text-foreground/70">
+                <FileText className="size-2.5" />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={4}>
+              {t('projectKanban.card.hasLocalNotes', 'Has local context notes')}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
         {sessionStates.working > 0 ? (
           <span className="text-foreground/80">
             {t('projectKanban.card.workingCount', '{{count}} working', {
@@ -349,6 +369,8 @@ export const KanbanTicketCard = memo(function KanbanTicketCard({
             <GitBranch className="size-2.5 shrink-0" />
             <span className="truncate">{worktreeBranch}</span>
           </span>
+        ) : ticket.assignee ? (
+          <span className="ml-auto max-w-[96px] truncate">{ticket.assignee}</span>
         ) : null}
       </div>
     </div>

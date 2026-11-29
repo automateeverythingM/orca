@@ -12,6 +12,7 @@ import {
   type TicketSessionLink,
   type TicketSessionRole
 } from '../../shared/project-kanban/project-kanban-types'
+import { isJiraPullScope } from '../../shared/project-kanban/project-kanban-pull-filters'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -143,6 +144,16 @@ function sanitizeStringRecord(raw: unknown): Record<string, string> {
   return result
 }
 
+function sanitizeStringArray(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) {
+    return undefined
+  }
+  const values = raw.filter(
+    (item): item is string => typeof item === 'string' && item.trim().length > 0
+  )
+  return values.length > 0 ? [...new Set(values)] : undefined
+}
+
 function sanitizeBoard(repoId: string, raw: unknown): ProjectKanbanBoard | null {
   if (!isRecord(raw)) {
     return null
@@ -163,6 +174,11 @@ function sanitizeBoard(repoId: string, raw: unknown): ProjectKanbanBoard | null 
       enabled: src.enabled === true,
       ...(typeof src.siteId === 'string' ? { siteId: src.siteId } : {}),
       projectKey: typeof src.projectKey === 'string' ? src.projectKey : '',
+      ...(isJiraPullScope(src.pullScope) ? { pullScope: src.pullScope } : {}),
+      ...(typeof src.excludeDone === 'boolean' ? { excludeDone: src.excludeDone } : {}),
+      ...(typeof src.labelFilter === 'string' && src.labelFilter.trim()
+        ? { labelFilter: src.labelFilter.trim() }
+        : {}),
       ...(typeof src.jql === 'string' ? { jql: src.jql } : {}),
       statusMap: sanitizeStringRecord(src.statusMap),
       syncStatusBack: src.syncStatusBack === true,
@@ -173,6 +189,8 @@ function sanitizeBoard(repoId: string, raw: unknown): ProjectKanbanBoard | null 
   let notionSource: ProjectKanbanBoard['notionSource']
   if (isRecord(raw.notionSource)) {
     const src = raw.notionSource
+    const availableStatuses = sanitizeStringArray(src.availableStatuses)
+    const includedStatuses = sanitizeStringArray(src.includedStatuses)
     notionSource = {
       enabled: src.enabled === true,
       databaseId: typeof src.databaseId === 'string' ? src.databaseId : '',
@@ -181,11 +199,21 @@ function sanitizeBoard(repoId: string, raw: unknown): ProjectKanbanBoard | null 
       ...(src.statusPropertyType === 'status' || src.statusPropertyType === 'select'
         ? { statusPropertyType: src.statusPropertyType }
         : {}),
+      ...(availableStatuses ? { availableStatuses } : {}),
+      ...(includedStatuses ? { includedStatuses } : {}),
+      ...(typeof src.assigneeFilter === 'string' && src.assigneeFilter.trim()
+        ? { assigneeFilter: src.assigneeFilter.trim() }
+        : {}),
+      ...(typeof src.labelFilter === 'string' && src.labelFilter.trim()
+        ? { labelFilter: src.labelFilter.trim() }
+        : {}),
       statusMap: sanitizeStringRecord(src.statusMap),
       syncStatusBack: src.syncStatusBack === true,
       ...(typeof src.lastSyncedAt === 'number' ? { lastSyncedAt: src.lastSyncedAt } : {})
     }
   }
+
+  const dismissedExternalIds = sanitizeStringArray(raw.dismissedExternalIds)
 
   return {
     repoId,
@@ -193,6 +221,7 @@ function sanitizeBoard(repoId: string, raw: unknown): ProjectKanbanBoard | null 
     ...(jiraSource ? { jiraSource } : {}),
     ...(notionSource ? { notionSource } : {}),
     tickets,
+    ...(dismissedExternalIds ? { dismissedExternalIds } : {}),
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now()
   }
 }
