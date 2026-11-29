@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, rmSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { getLocalBuildIdentity } from './build-mac-local.mjs'
 
 function parseArgs(argv) {
   let skipBuild = false
   let skipTypecheck = false
+  let quiet = false
   let arch = process.arch === 'x64' ? 'x64' : 'arm64'
   let targetApp = '/Applications/Orca Fork.app'
 
@@ -14,6 +16,8 @@ function parseArgs(argv) {
       skipBuild = true
     } else if (arg === '--skip-typecheck') {
       skipTypecheck = true
+    } else if (arg === '--quiet' || arg === '-q') {
+      quiet = true
     } else if (arg.startsWith('--arch=')) {
       const value = arg.slice('--arch='.length)
       if (value !== 'arm64' && value !== 'x64') {
@@ -25,11 +29,29 @@ function parseArgs(argv) {
     }
   }
 
-  return { arch, skipBuild, skipTypecheck, targetApp }
+  return { arch, quiet, skipBuild, skipTypecheck, targetApp }
 }
 
-function run(command, args, env) {
-  execFileSync(command, args, { env, stdio: 'inherit' })
+function run(command, args, env, logFile) {
+  if (!logFile) {
+    execFileSync(command, args, { env, stdio: 'inherit' })
+    return
+  }
+
+  const fd = openSync(logFile, 'a')
+  try {
+    execFileSync(command, args, { env, stdio: ['ignore', fd, fd] })
+  } catch (error) {
+    closeSync(fd)
+    const tail = readFileSync(logFile, 'utf8').trim().split('\n').slice(-40).join('\n')
+    console.error(`[install:mac:fork] FAILED: ${command} ${args.join(' ')}`)
+    console.error(`[install:mac:fork] Full log: ${logFile}`)
+    if (tail) {
+      console.error(tail)
+    }
+    throw error
+  }
+  closeSync(fd)
 }
 
 function readPlist(plistPath, key) {
@@ -44,8 +66,13 @@ function main() {
   }
 
   const startedAt = performance.now()
-  const { arch, skipBuild, skipTypecheck, targetApp } = parseArgs(process.argv.slice(2))
+  const { arch, quiet, skipBuild, skipTypecheck, targetApp } = parseArgs(process.argv.slice(2))
   const identity = getLocalBuildIdentity()
+  const logFile = quiet ? join(tmpdir(), `orca-fork-install-${identity.commit}.log`) : null
+  if (logFile) {
+    writeFileSync(logFile, `[install:mac:fork] ${identity.version}\n`)
+  }
+
   const env = {
     ...process.env,
     ORCA_LOCAL_APP_ID: process.env.ORCA_LOCAL_APP_ID || 'com.stablyai.orca.dev.local',
@@ -58,12 +85,14 @@ function main() {
     ORCA_LOCAL_BUILD_VERSION: identity.version
   }
 
-  console.log(`[install:mac:fork] ${identity.version} (arch=${arch}, skipBuild=${skipBuild})`)
+  if (!quiet) {
+    console.log(`[install:mac:fork] ${identity.version} (arch=${arch}, skipBuild=${skipBuild})`)
+  }
 
   if (!skipBuild) {
-    run('pnpm', ['run', skipTypecheck ? 'build:desktop:assets' : 'build:desktop'], env)
-    run('pnpm', ['run', 'build:native'], env)
-    run('pnpm', ['run', 'ensure:electron-runtime'], env)
+    run('pnpm', ['run', skipTypecheck ? 'build:desktop:assets' : 'build:desktop'], env, logFile)
+    run('pnpm', ['run', 'build:native'], env, logFile)
+    run('pnpm', ['run', 'ensure:electron-runtime'], env, logFile)
   }
 
   // Host-arch unpacked .app only: avoids cross-arch builds and DMG/ZIP compression.
@@ -78,7 +107,8 @@ function main() {
       'dir',
       `--${arch}`
     ],
-    env
+    env,
+    logFile
   )
 
   const appSource = resolve(arch === 'arm64' ? 'dist/mac-arm64/Orca.app' : 'dist/mac/Orca.app')
@@ -87,23 +117,23 @@ function main() {
 
   rmSync(stagingApp, { recursive: true, force: true })
   rmSync(previousApp, { recursive: true, force: true })
-  run('ditto', [appSource, stagingApp], env)
+  run('ditto', [appSource, stagingApp], env, logFile)
 
   const hadExisting = existsSync(targetApp)
   if (hadExisting) {
-    run('mv', [targetApp, previousApp], env)
+    run('mv', [targetApp, previousApp], env, logFile)
   }
   try {
-    run('mv', [stagingApp, targetApp], env)
+    run('mv', [stagingApp, targetApp], env, logFile)
   } catch (error) {
     if (hadExisting && existsSync(previousApp) && !existsSync(targetApp)) {
-      run('mv', [previousApp, targetApp], env)
+      run('mv', [previousApp, targetApp], env, logFile)
     }
     throw error
   }
   rmSync(previousApp, { recursive: true, force: true })
 
-  run('codesign', ['--verify', '--deep', '--strict', targetApp], env)
+  run('codesign', ['--verify', '--deep', '--strict', targetApp], env, logFile)
 
   const plistPath = `${targetApp}/Contents/Info.plist`
   const elapsedSec = ((performance.now() - startedAt) / 1000).toFixed(1)
@@ -111,6 +141,9 @@ function main() {
   console.log(`  Bundle ID:    ${readPlist(plistPath, 'CFBundleIdentifier')}`)
   console.log(`  Display Name: ${readPlist(plistPath, 'CFBundleDisplayName')}`)
   console.log(`  Version:      ${readPlist(plistPath, 'CFBundleShortVersionString')}`)
+  if (logFile) {
+    console.log(`  Log:          ${logFile}`)
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
