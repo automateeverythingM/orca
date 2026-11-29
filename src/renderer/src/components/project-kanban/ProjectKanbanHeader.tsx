@@ -1,5 +1,5 @@
 import { Download, Loader2, Plus, RefreshCw, Settings2, XIcon } from 'lucide-react'
-import type { Repo } from '../../../../shared/repository/repo-types'
+import type { KanbanProjectScope } from '../../../../shared/project-kanban/project-kanban-project-scopes'
 import type { ProjectKanbanBoard } from '../../../../shared/project-kanban/project-kanban-types'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -7,7 +7,7 @@ import { useTranslate } from '@/i18n/use-translate'
 type ProjectKanbanHeaderProps = {
   headerLeading?: React.ReactNode
   headerActions?: React.ReactNode
-  selectedRepo: Repo | null
+  selectedScope: KanbanProjectScope | null
   board: ProjectKanbanBoard | null
   syncing: boolean
   hasConnectedSources: boolean
@@ -21,7 +21,7 @@ type ProjectKanbanHeaderProps = {
 export function ProjectKanbanHeader({
   headerLeading,
   headerActions,
-  selectedRepo,
+  selectedScope,
   board,
   syncing,
   hasConnectedSources,
@@ -39,13 +39,24 @@ export function ProjectKanbanHeader({
         <h1 className="text-[13px] font-semibold">{t('projectKanban.title', 'Project Kanban')}</h1>
       )}
 
-      {selectedRepo && board ? (
+      {selectedScope && board ? (
         <span className="truncate text-2xs tabular-nums text-muted-foreground">
-          {t('projectKanban.headerSummary', '{{project}} · {{count}} tickets', {
-            project: selectedRepo.displayName,
-            count: board.tickets.length,
-            defaultValue_one: '{{project}} · {{count}} ticket'
-          })}
+          {selectedScope.kind === 'group' && selectedScope.repoCount
+            ? t(
+                'projectKanban.headerGroupSummary',
+                '{{project}} ({{repos}} repos) · {{count}} tickets',
+                {
+                  project: selectedScope.displayName,
+                  repos: selectedScope.repoCount,
+                  count: board.tickets.length,
+                  defaultValue_one: '{{project}} ({{repos}} repos) · {{count}} ticket'
+                }
+              )
+            : t('projectKanban.headerSummary', '{{project}} · {{count}} tickets', {
+                project: selectedScope.displayName,
+                count: board.tickets.length,
+                defaultValue_one: '{{project}} · {{count}} ticket'
+              })}
         </span>
       ) : null}
 

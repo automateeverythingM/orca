@@ -4,17 +4,24 @@ import type {
   DashboardCard,
   DashboardSnapshot
 } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
+import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
+import {
+  buildKanbanProjectScopes,
+  resolveScopeIdForRepoId,
+  type KanbanProjectScope
+} from '../../../../shared/project-kanban/project-kanban-project-scopes'
 import type {
   KanbanTicket,
   ProjectKanbanBoard
 } from '../../../../shared/project-kanban/project-kanban-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { syncJiraTicketsIntoBoard, syncNotionTicketsIntoBoard } from './project-kanban-sync-actions'
 import type { KanbanSourceFilter } from './ProjectKanbanToolbar'
 import { useProjectKanbanBoards } from './use-project-kanban-store'
 
-const SELECTED_PROJECT_STORAGE_KEY = 'orca.projectKanban.selectedRepoId'
+const SELECTED_PROJECT_STORAGE_KEY = 'orca.projectKanban.selectedScopeId'
 
 export function useProjectKanbanBoardController(
   snapshot: DashboardSnapshot,
@@ -22,20 +29,33 @@ export function useProjectKanbanBoardController(
 ) {
   const t = useTranslate()
   const repos = useAppStore((s) => s.repos)
+  const projectGroups = useAppStore((s) => s.projectGroups)
+  const folderWorkspaces = useAppStore(selectFolderWorkspaces)
   const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
   const allWorktrees = useAppStore((s) => s.allWorktrees)
-  const visibleRepos = useMemo(() => repos.filter((r) => !r.hiddenAt), [repos])
-  const worktrees = useMemo(() => allWorktrees(), [allWorktrees])
 
-  const activeWorktreeRepoId = useMemo(
-    () =>
-      activeWorktreeId ? (worktrees.find((w) => w.id === activeWorktreeId)?.repoId ?? null) : null,
-    [activeWorktreeId, worktrees]
+  const projectScopes = useMemo(
+    () => buildKanbanProjectScopes({ repos, projectGroups, folderWorkspaces }),
+    [repos, projectGroups, folderWorkspaces]
   )
 
-  const [selectedRepoId, setSelectedRepoId] = useState<string>(() => {
-    if (activeWorktreeRepoId) {
-      return activeWorktreeRepoId
+  const allCombinedWorktrees = useMemo(() => {
+    const gitWorktrees = allWorktrees()
+    const folderAsWorktrees = (folderWorkspaces ?? []).map(folderWorkspaceToWorktree)
+    return [...gitWorktrees, ...folderAsWorktrees]
+  }, [allWorktrees, folderWorkspaces])
+
+  const activeWorkspaceScopeId = useMemo(() => {
+    if (!activeWorktreeId) {
+      return null
+    }
+    const activeWt = allCombinedWorktrees.find((w) => w.id === activeWorktreeId)
+    return resolveScopeIdForRepoId(projectScopes, activeWt?.repoId)
+  }, [activeWorktreeId, allCombinedWorktrees, projectScopes])
+
+  const [selectedScopeId, setSelectedScopeId] = useState<string>(() => {
+    if (activeWorkspaceScopeId) {
+      return activeWorkspaceScopeId
     }
     try {
       const saved = window.localStorage.getItem(SELECTED_PROJECT_STORAGE_KEY)
@@ -45,35 +65,45 @@ export function useProjectKanbanBoardController(
     } catch {
       // Ignore storage errors.
     }
-    return visibleRepos[0]?.id ?? ''
+    return projectScopes[0]?.id ?? ''
   })
 
   useEffect(() => {
-    if (visibleRepos.length > 0 && !visibleRepos.some((r) => r.id === selectedRepoId)) {
-      setSelectedRepoId(activeWorktreeRepoId ?? visibleRepos[0].id)
+    if (projectScopes.length > 0 && !projectScopes.some((s) => s.id === selectedScopeId)) {
+      setSelectedScopeId(activeWorkspaceScopeId ?? projectScopes[0].id)
     }
-  }, [visibleRepos, selectedRepoId, activeWorktreeRepoId])
+  }, [projectScopes, selectedScopeId, activeWorkspaceScopeId])
 
   useEffect(() => {
-    if (!selectedRepoId) {
+    if (!selectedScopeId) {
       return
     }
     try {
-      window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, selectedRepoId)
+      window.localStorage.setItem(SELECTED_PROJECT_STORAGE_KEY, selectedScopeId)
     } catch {
       // Ignore storage errors.
     }
-  }, [selectedRepoId])
+  }, [selectedScopeId])
 
-  const selectedRepo = useMemo(
-    () => visibleRepos.find((r) => r.id === selectedRepoId) ?? visibleRepos[0] ?? null,
-    [visibleRepos, selectedRepoId]
+  const selectedScope: KanbanProjectScope | null = useMemo(
+    () => projectScopes.find((s) => s.id === selectedScopeId) ?? projectScopes[0] ?? null,
+    [projectScopes, selectedScopeId]
+  )
+
+  const selectedMemberRepoIds = useMemo(
+    () => new Set(selectedScope?.memberRepoIds ?? []),
+    [selectedScope]
+  )
+
+  const repoDisplayNameById = useMemo(
+    () => new Map(repos.map((r) => [r.id, r.displayName])),
+    [repos]
   )
 
   const { boards, getBoard, saveBoard } = useProjectKanbanBoards()
   const board = useMemo(
-    () => (selectedRepo ? getBoard(selectedRepo.id) : null),
-    [selectedRepo, getBoard]
+    () => (selectedScope ? getBoard(selectedScope.id) : null),
+    [selectedScope, getBoard]
   )
 
   const [query, setQuery] = useState('')
@@ -95,19 +125,44 @@ export function useProjectKanbanBoardController(
     return map
   }, [snapshot.cards])
 
-  const projectWorktrees = useMemo(
-    () => (selectedRepo ? worktrees.filter((w) => w.repoId === selectedRepo.id) : []),
-    [worktrees, selectedRepo]
-  )
+  const projectWorktrees = useMemo(() => {
+    if (!selectedScope) {
+      return []
+    }
+    const matching = allCombinedWorktrees.filter((w) => selectedMemberRepoIds.has(w.repoId))
+    if (selectedScope.kind !== 'group') {
+      return matching
+    }
+    return matching.map((wt) => {
+      const repoLabel = repoDisplayNameById.get(wt.repoId)
+      if (!repoLabel) {
+        return wt
+      }
+      const baseName = wt.displayName || wt.branch
+      return {
+        ...wt,
+        displayName: baseName === repoLabel ? repoLabel : `${repoLabel} / ${baseName}`
+      }
+    })
+  }, [allCombinedWorktrees, selectedScope, selectedMemberRepoIds, repoDisplayNameById])
 
   const worktreeBranchById = useMemo(
-    () => new Map(projectWorktrees.map((wt) => [wt.id, wt.branch || wt.displayName])),
-    [projectWorktrees]
+    () =>
+      new Map(
+        projectWorktrees.map((wt) => {
+          const repoLabel =
+            selectedScope?.kind === 'group' ? repoDisplayNameById.get(wt.repoId) : undefined
+          const branch = wt.branch || wt.displayName
+          return [wt.id, repoLabel ? `${repoLabel}:${branch}` : branch]
+        })
+      ),
+    [projectWorktrees, selectedScope?.kind, repoDisplayNameById]
   )
 
   const projectAgentCards = useMemo(
-    () => (selectedRepo ? snapshot.cards.filter((card) => card.repoId === selectedRepo.id) : []),
-    [snapshot.cards, selectedRepo]
+    () =>
+      selectedScope ? snapshot.cards.filter((card) => selectedMemberRepoIds.has(card.repoId)) : [],
+    [snapshot.cards, selectedScope, selectedMemberRepoIds]
   )
 
   const ticketsByStage = useMemo(() => {
@@ -214,10 +269,10 @@ export function useProjectKanbanBoardController(
   )
 
   return {
-    visibleRepos,
-    activeWorktreeRepoId,
-    selectedRepo,
-    setSelectedRepoId,
+    projectScopes,
+    activeWorkspaceScopeId,
+    selectedScope,
+    setSelectedScopeId,
     boards,
     board,
     saveBoard,

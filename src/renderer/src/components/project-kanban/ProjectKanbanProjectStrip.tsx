@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
+import { FolderTree } from 'lucide-react'
 import type { DashboardCard } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
+import type { KanbanProjectScope } from '../../../../shared/project-kanban/project-kanban-project-scopes'
 import type { ProjectKanbanBoard } from '../../../../shared/project-kanban/project-kanban-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
 import { AgentQuestionIcon } from '@/components/agent/status/AgentQuestionIcon'
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
@@ -9,42 +10,52 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 
 type ProjectKanbanProjectStripProps = {
-  repos: readonly Repo[]
-  selectedRepoId: string | null
-  activeWorkspaceRepoId: string | null
+  scopes: readonly KanbanProjectScope[]
+  selectedScopeId: string | null
+  activeWorkspaceScopeId: string | null
   boards: Record<string, ProjectKanbanBoard>
   agentCards: readonly DashboardCard[]
-  onSelectRepo: (repoId: string) => void
+  onSelectScope: (scopeId: string) => void
 }
 
 export function ProjectKanbanProjectStrip({
-  repos,
-  selectedRepoId,
-  activeWorkspaceRepoId,
+  scopes,
+  selectedScopeId,
+  activeWorkspaceScopeId,
   boards,
   agentCards,
-  onSelectRepo
+  onSelectScope
 }: ProjectKanbanProjectStripProps): React.JSX.Element | null {
   const t = useTranslate()
 
-  const agentActivityByRepo = useMemo(() => {
+  const agentActivityByScope = useMemo(() => {
+    const scopeIdByRepo = new Map<string, string>()
+    for (const scope of scopes) {
+      for (const repoId of scope.memberRepoIds) {
+        scopeIdByRepo.set(repoId, scope.id)
+      }
+    }
     const map = new Map<string, { working: number; attention: number }>()
     for (const card of agentCards) {
       if (card.bucket !== 'working' && card.bucket !== 'attention') {
         continue
       }
-      const entry = map.get(card.repoId) ?? { working: 0, attention: 0 }
+      const scopeId = scopeIdByRepo.get(card.repoId)
+      if (!scopeId) {
+        continue
+      }
+      const entry = map.get(scopeId) ?? { working: 0, attention: 0 }
       if (card.bucket === 'working') {
         entry.working += 1
       } else {
         entry.attention += 1
       }
-      map.set(card.repoId, entry)
+      map.set(scopeId, entry)
     }
     return map
-  }, [agentCards])
+  }, [scopes, agentCards])
 
-  if (repos.length === 0) {
+  if (scopes.length === 0) {
     return null
   }
 
@@ -54,23 +65,23 @@ export function ProjectKanbanProjectStrip({
       aria-label={t('projectKanban.projects.stripLabel', 'Project boards')}
       className="scrollbar-sleek flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-muted/20 px-3 py-1.5"
     >
-      {repos.map((repo) => {
-        const isSelected = repo.id === selectedRepoId
-        const isCurrentWorkspace = repo.id === activeWorkspaceRepoId
-        const board = boards[repo.id]
+      {scopes.map((scope) => {
+        const isSelected = scope.id === selectedScopeId
+        const isCurrentWorkspace = scope.id === activeWorkspaceScopeId
+        const board = boards[scope.id]
         const ticketCount = board?.tickets.length ?? 0
-        const activity = agentActivityByRepo.get(repo.id)
+        const activity = agentActivityByScope.get(scope.id)
         const hasSource =
           board?.jiraSource?.enabled === true ||
           (board?.notionSource?.enabled === true && Boolean(board.notionSource.databaseId))
 
         return (
           <button
-            key={repo.id}
+            key={scope.id}
             type="button"
             role="tab"
             aria-selected={isSelected}
-            onClick={() => onSelectRepo(repo.id)}
+            onClick={() => onSelectScope(scope.id)}
             className={cn(
               'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs transition-colors',
               'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
@@ -79,12 +90,16 @@ export function ProjectKanbanProjectStrip({
                 : 'border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground'
             )}
           >
-            <RepoIconGlyph
-              repoIcon={repo.repoIcon}
-              className="size-3.5 shrink-0"
-              iconClassName="size-3.5"
-            />
-            <span className="max-w-[140px] truncate">{repo.displayName}</span>
+            {scope.kind === 'group' ? (
+              <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
+            ) : (
+              <RepoIconGlyph
+                repoIcon={scope.repoIcon}
+                className="size-3.5 shrink-0"
+                iconClassName="size-3.5"
+              />
+            )}
+            <span className="max-w-[150px] truncate">{scope.displayName}</span>
 
             {isCurrentWorkspace ? (
               <span className="rounded bg-muted px-1 py-px text-3xs font-normal text-muted-foreground">

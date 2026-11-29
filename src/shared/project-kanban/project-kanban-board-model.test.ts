@@ -7,6 +7,11 @@ import {
   normalizeNotionDatabaseId
 } from './project-kanban-board-model'
 import { buildJiraPullJql, filterNotionPulledTickets } from './project-kanban-pull-filters'
+import {
+  buildKanbanProjectScopes,
+  projectGroupScopeId,
+  resolveScopeIdForRepoId
+} from './project-kanban-project-scopes'
 import { DEFAULT_KANBAN_STAGES } from './project-kanban-types'
 
 describe('project-kanban-board-model', () => {
@@ -212,5 +217,58 @@ describe('project-kanban-board-model', () => {
     })
     expect(manualImport.added).toBe(1)
     expect(manualImport.board.dismissedExternalIds).toBeUndefined()
+  })
+
+  it('collapses a ProjectGroup and its nested repos into one unified Kanban scope', () => {
+    const scopes = buildKanbanProjectScopes({
+      projectGroups: [
+        {
+          id: 'grp-goin',
+          name: 'goin-root',
+          parentPath: '/work/goin-root',
+          parentGroupId: null,
+          createdFrom: 'folder-scan',
+          tabOrder: 0,
+          rootProjectOrder: 0,
+          isCollapsed: false,
+          color: null,
+          createdAt: 1,
+          updatedAt: 1
+        }
+      ],
+      repos: [
+        {
+          id: 'repo-api',
+          path: '/work/goin-root/api',
+          displayName: 'api',
+          badgeColor: '#000',
+          addedAt: 2,
+          projectGroupId: 'grp-goin'
+        },
+        {
+          id: 'repo-web',
+          path: '/work/goin-root/web',
+          displayName: 'web',
+          badgeColor: '#000',
+          addedAt: 3,
+          projectGroupId: 'grp-goin'
+        },
+        {
+          id: 'repo-platform',
+          path: '/work/platform',
+          displayName: 'platform',
+          badgeColor: '#000',
+          addedAt: 4
+        }
+      ]
+    })
+
+    expect(scopes.map((s) => s.displayName)).toEqual(['goin-root', 'platform'])
+    expect(scopes[0].id).toBe(projectGroupScopeId('grp-goin'))
+    expect(scopes[0].kind).toBe('group')
+    expect(scopes[0].repoCount).toBe(2)
+    expect(resolveScopeIdForRepoId(scopes, 'repo-api')).toBe('group:grp-goin')
+    expect(resolveScopeIdForRepoId(scopes, 'repo-web')).toBe('group:grp-goin')
+    expect(resolveScopeIdForRepoId(scopes, 'repo-platform')).toBe('repo-platform')
   })
 })

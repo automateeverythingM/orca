@@ -68,10 +68,10 @@ export function ProjectKanbanBoardView({
   }, [])
 
   const {
-    visibleRepos,
-    activeWorktreeRepoId,
-    selectedRepo,
-    setSelectedRepoId,
+    projectScopes,
+    activeWorkspaceScopeId,
+    selectedScope,
+    setSelectedScopeId,
     boards,
     board,
     saveBoard,
@@ -180,10 +180,10 @@ export function ProjectKanbanBoardView({
   const handleCopyContext = useCallback(
     (ticket: KanbanTicket) => {
       if (board) {
-        void copyTicketContextToClipboard(ticket, board, selectedRepo?.displayName)
+        void copyTicketContextToClipboard(ticket, board, selectedScope?.displayName)
       }
     },
-    [board, selectedRepo?.displayName]
+    [board, selectedScope?.displayName]
   )
 
   const handleRefreshTicket = useCallback(
@@ -210,14 +210,14 @@ export function ProjectKanbanBoardView({
       const res = await launchTaggedSessionForTicket({
         board,
         ...args,
-        projectName: selectedRepo?.displayName
+        projectName: selectedScope?.displayName
       })
       if (res.launched) {
         setSelectedTicketId(null)
         onClose?.()
       }
     },
-    [board, selectedRepo?.displayName, onClose]
+    [board, selectedScope?.displayName, onClose]
   )
 
   const hasConnectedSources =
@@ -230,7 +230,7 @@ export function ProjectKanbanBoardView({
         <ProjectKanbanHeader
           headerLeading={headerLeading}
           headerActions={headerActions}
-          selectedRepo={selectedRepo}
+          selectedScope={selectedScope}
           board={board}
           syncing={syncing}
           hasConnectedSources={hasConnectedSources}
@@ -245,12 +245,12 @@ export function ProjectKanbanBoardView({
         />
 
         <ProjectKanbanProjectStrip
-          repos={visibleRepos}
-          selectedRepoId={selectedRepo?.id ?? null}
-          activeWorkspaceRepoId={activeWorktreeRepoId}
+          scopes={projectScopes}
+          selectedScopeId={selectedScope?.id ?? null}
+          activeWorkspaceScopeId={activeWorkspaceScopeId}
           boards={boards}
           agentCards={snapshot.cards}
-          onSelectRepo={setSelectedRepoId}
+          onSelectScope={setSelectedScopeId}
         />
 
         {board ? (
@@ -265,7 +265,7 @@ export function ProjectKanbanBoardView({
           />
         ) : null}
 
-        {!selectedRepo || !board ? (
+        {!selectedScope || !board ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
             <FolderKanban className="size-8 text-muted-foreground/50" />
             <p className="text-sm font-medium">
@@ -281,7 +281,7 @@ export function ProjectKanbanBoardView({
         ) : (
           <ProjectKanbanColumnsView
             board={board}
-            projectName={selectedRepo.displayName}
+            projectName={selectedScope.displayName}
             ticketsByStage={ticketsByStage}
             hasSearchQuery={query.trim().length > 0}
             hasConnectedSources={hasConnectedSources}
@@ -302,12 +302,12 @@ export function ProjectKanbanBoardView({
           />
         )}
 
-        {selectedRepo && board ? (
+        {selectedScope && board ? (
           <>
             <CreateTicketDialog
               open={createDialogOpen}
               onOpenChange={setCreateDialogOpen}
-              repoId={selectedRepo.id}
+              repoId={selectedScope.id}
               stages={board.stages}
               defaultStageId={createDefaultStageId}
               onCreate={handleCreateTicket}
@@ -316,15 +316,15 @@ export function ProjectKanbanBoardView({
               open={importDialogOpen}
               onOpenChange={setImportDialogOpen}
               board={board}
-              projectName={selectedRepo.displayName}
+              projectName={selectedScope.displayName}
               onOpenSources={(tab) => openSourcesTab(tab)}
             />
             <ProjectKanbanSourcesDialog
               open={sourcesDialogOpen}
               onOpenChange={setSourcesDialogOpen}
               board={board}
-              projectName={selectedRepo.displayName}
-              defaultJiraProjectKey={selectedRepo.defaultJiraProject?.key}
+              projectName={selectedScope.displayName}
+              defaultJiraProjectKey={selectedScope.defaultJiraProjectKey}
               initialTab={sourcesInitialTab}
               onSaveBoard={saveBoard}
               onSyncAfterSave={handleSyncAll}
@@ -332,7 +332,7 @@ export function ProjectKanbanBoardView({
             <KanbanTicketDetailDialog
               ticket={selectedTicket}
               board={board}
-              projectName={selectedRepo.displayName}
+              projectName={selectedScope.displayName}
               projectWorktrees={projectWorktrees}
               projectAgentCards={projectAgentCards}
               liveCardsByPaneKey={liveCardsByPaneKey}

@@ -32055,6 +32055,8 @@
     "projects": {
       "stripLabel": "Project boards",
       "activeBadge": "Active"
-    }
+    },
+    "headerGroupSummary_one": "{{project}} ({{repos}} repos) · {{count}} ticket",
+    "headerGroupSummary_other": "{{project}} ({{repos}} repos) · {{count}} tickets"
   }
 }

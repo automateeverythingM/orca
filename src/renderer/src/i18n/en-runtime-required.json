@@ -3597,6 +3597,8 @@
       "sessionCount_one": "{{count}} session",
       "sessionCount_other": "{{count}} sessions"
     },
+    "headerGroupSummary_one": "{{project}} ({{repos}} repos) · {{count}} ticket",
+    "headerGroupSummary_other": "{{project}} ({{repos}} repos) · {{count}} tickets",
     "headerSummary_one": "{{project}} · {{count}} ticket",
     "headerSummary_other": "{{project}} · {{count}} tickets"
   },
