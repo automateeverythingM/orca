@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStore } from '@/store'
+import {
+  DashboardModeSwitcher,
+  readSavedDashboardViewMode,
+  saveDashboardViewMode,
+  type DashboardViewMode
+} from '../project-kanban/DashboardModeSwitcher'
 import type { AgentSubjectReadIntent } from '@/attention/agent-subject-read-actions'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { revealDashboardAgent } from './navigation/reveal-dashboard-agent'
@@ -36,6 +43,12 @@ const AGENT_BOARD_ESCAPE_BLOCKING_OVERLAY_SELECTOR = [
   '[role="listbox"][data-state="open"]'
 ].join(', ')
 
+const ProjectKanbanBoardView = lazy(() =>
+  import('../project-kanban/ProjectKanbanBoard').then((mod) => ({
+    default: mod.ProjectKanbanBoardView
+  }))
+)
+
 /** Mount only while open to keep live snapshot derivation off the closed path. */
 function AgentDashboardDrawerBody({
   onClose,
@@ -48,6 +61,11 @@ function AgentDashboardDrawerBody({
 }): React.JSX.Element {
   const snapshot = useLiveDashboardSnapshot()
   useAgentDashboardTelemetry('in_window')
+  const [viewMode, setViewMode] = useState<DashboardViewMode>(readSavedDashboardViewMode)
+  const handleModeChange = useCallback((next: DashboardViewMode) => {
+    setViewMode(next)
+    saveDashboardViewMode(next)
+  }, [])
 
   // Pop-out IPC rejects this renderer; in-window reads/reveals must use the store directly.
   const handleAckAgent = useCallback((paneKey: string, intent: AgentSubjectReadIntent) => {
@@ -70,6 +88,35 @@ function AgentDashboardDrawerBody({
     void window.api.dashboard.openPopout?.()
   }, [onFocusHandoff])
 
+  const modeSwitcher = (
+    <DashboardModeSwitcher
+      mode={viewMode}
+      onChange={handleModeChange}
+      agentCount={snapshot.cards.length}
+    />
+  )
+
+  const settingsMenu = (
+    <AgentDashboardSettingsMenu
+      onSwitchToPopout={handleSwitchToPopout}
+      onOpenChange={onMenuOpenChange}
+    />
+  )
+
+  if (viewMode === 'kanban') {
+    return (
+      <Suspense fallback={null}>
+        <ProjectKanbanBoardView
+          snapshot={snapshot}
+          headerLeading={modeSwitcher}
+          headerActions={settingsMenu}
+          onClose={onClose}
+          onRevealAgent={handleRevealAgent}
+        />
+      </Suspense>
+    )
+  }
+
   return (
     <AgentKanbanBoard
       snapshot={snapshot}
@@ -79,12 +126,8 @@ function AgentDashboardDrawerBody({
       onRevealAgent={handleRevealAgent}
       onBrowserForeground={onFocusHandoff}
       onClose={onClose}
-      headerActions={
-        <AgentDashboardSettingsMenu
-          onSwitchToPopout={handleSwitchToPopout}
-          onOpenChange={onMenuOpenChange}
-        />
-      }
+      headerLeading={modeSwitcher}
+      headerActions={settingsMenu}
     />
   )
 }

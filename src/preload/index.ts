@@ -99,6 +99,7 @@ import { e2eApi } from './api/diagnostics/e2e-bridge'
 import { mobileApi } from './api/mobile/mobile-bridge'
 import { agentStatusApi } from './api/agent-status/agent-status-bridge'
 import { speechApi } from './api/speech/speech-bridge'
+import { projectKanbanApi } from './api/project-kanban/project-kanban-bridge'
 
 installBrowserFindListener()
 
@@ -214,7 +215,8 @@ const api = {
   e2e: e2eApi,
   mobile: mobileApi,
   agentStatus: agentStatusApi,
-  speech: speechApi
+  speech: speechApi,
+  projectKanban: projectKanbanApi
 } satisfies PreloadApi
 
 if (process.contextIsolated) {

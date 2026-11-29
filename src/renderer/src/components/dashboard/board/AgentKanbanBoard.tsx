@@ -116,6 +116,8 @@ type AgentKanbanBoardProps = {
   /** In-window hosts provide a close control; pop-outs use native window controls. */
   onClose?: () => void
   onBrowserForeground?: () => void
+  /** Optional replacement for the default header title (e.g. Agents | Kanban switcher). */
+  headerLeading?: React.ReactNode
   /** In-window settings controls; the pop-out renderer has no store to drive them. */
   headerActions?: React.ReactNode
 }
@@ -128,6 +130,7 @@ export function AgentKanbanBoard({
   onRevealAgent = revealAgentViaPopoutRelay,
   onClose,
   onBrowserForeground,
+  headerLeading,
   headerActions
 }: AgentKanbanBoardProps): React.JSX.Element {
   const t = useTranslate()
@@ -230,7 +233,9 @@ export function AgentKanbanBoard({
         className={cn('relative flex flex-col bg-background text-foreground', containerClassName)}
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2.5">
-          <h1 className="text-[13px] font-semibold">{t('dashboardPopout.title', 'Agents')}</h1>
+          {headerLeading ?? (
+            <h1 className="text-[13px] font-semibold">{t('dashboardPopout.title', 'Agents')}</h1>
+          )}
           <span className="text-[11px] text-muted-foreground">
             {t('dashboardPopout.total', '{{count}} total', {
               count: visibleCards.length
