@@ -35,6 +35,7 @@ import {
   codemodeRecordOptions
 } from '../launch/structured-agent-codemode-launch'
 import { CodemodeAcquisitionRouter } from './structured-agent-codemode-router'
+import { toolFreeSession } from '../../../bots/bot-look-around-policy'
 
 export async function installOnJournal(
   deps: StructuredAgentSessionRuntimeDeps,
@@ -140,6 +141,7 @@ export async function installOnJournal(
     ...(deps.onMessageAdmitted ? { onMessageAdmitted: deps.onMessageAdmitted } : {}),
     ...(deps.launchAccountHome ? { launchAccountHome: deps.launchAccountHome } : {}),
     ...(deps.launchTools ? { launchTools: deps.launchTools } : {}),
+    toolFreeSession: (sessionId) => toolFreeSession(deps.readOnlySession?.(sessionId) ?? null),
     ...(deps.assertNoTerminalWriter ? { assertNoTerminalWriter: deps.assertNoTerminalWriter } : {}),
     ...(catalogOwner.modelCatalog ? { modelCatalog: catalogOwner.modelCatalog } : {})
   })
