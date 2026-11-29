@@ -749,7 +749,7 @@ module.exports = {
     icon: macIcon,
     entitlements: 'resources/build/entitlements.mac.plist',
     entitlementsInherit: 'resources/build/entitlements.mac.plist',
-    ...(isMacRelease
+    ...(isMacRelease || isForkBuild
       ? { sign: resolve(__dirname, './scripts/desktop-distribution/macos/sign-mac-app.mjs') }
       : {}),
     signIgnore: [
