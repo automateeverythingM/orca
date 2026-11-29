@@ -54,6 +54,20 @@ function run(command, args, env, logFile) {
   closeSync(fd)
 }
 
+const LSREGISTER_PATH =
+  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+
+function runLsregister(args, env, logFile) {
+  if (!existsSync(LSREGISTER_PATH)) {
+    return
+  }
+  try {
+    run(LSREGISTER_PATH, args, env, logFile)
+  } catch {
+    // LaunchServices registration is best-effort; never fail an install if lsregister exits non-zero.
+  }
+}
+
 function readPlist(plistPath, key) {
   return execFileSync('plutil', ['-extract', key, 'raw', plistPath], {
     encoding: 'utf8'
@@ -133,7 +147,22 @@ function main() {
   }
   rmSync(previousApp, { recursive: true, force: true })
 
+  // Unregister and remove unpacked dist/ bundles so Spotlight/LaunchServices only ever launch targetApp.
+  for (const staleBundle of new Set([
+    appSource,
+    resolve('dist/mac-arm64/Orca.app'),
+    resolve('dist/mac/Orca.app'),
+    resolve('dist/fork/mac-arm64/Orca.app'),
+    resolve('dist/fork/mac/Orca.app')
+  ])) {
+    if (staleBundle !== resolve(targetApp) && existsSync(staleBundle)) {
+      runLsregister(['-u', staleBundle], env, logFile)
+      rmSync(staleBundle, { recursive: true, force: true })
+    }
+  }
+
   run('codesign', ['--verify', '--deep', '--strict', targetApp], env, logFile)
+  runLsregister(['-f', targetApp], env, logFile)
 
   const plistPath = `${targetApp}/Contents/Info.plist`
   const elapsedSec = ((performance.now() - startedAt) / 1000).toFixed(1)
