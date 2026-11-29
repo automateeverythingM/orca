@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { BotToolServer } from '../../../../shared/bot-tools'
 import { acpCodemodeUnavailableRow, acpSessionMcpServers } from '../../../acp/launch/acp-mcp-server'
 import { acpBotMcpServers } from '../../../bots/bot-tools-acp'
+import { acpStdioBridgeFor } from '../../../acp/launch/acp-mcp-stdio-bridge'
+import { CODEMODE_MCP_BRIDGE_HEADERS_ENV } from '../../../../shared/codemode/codemode-mcp-bridge'
 import { SessionMcpTools, withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
 import { codexBotToolsThreadConfig } from '../../../bots/bot-tools-codex'
 import { PI_BOT_TOOLS_ENV, piBotToolsConfig } from '../../../bots/bot-tools-pi'
@@ -166,6 +168,45 @@ describe('code mode in a structured launch', () => {
       { type: 'http', name: 'orca', url: URL, headers },
       { type: 'http', name: 'fake', url: FAKE_URL, headers }
     ])
+  })
+
+  it('bridges orca and its connectors over stdio to an ACP agent without MCP over HTTP', async () => {
+    const tools = await toolsFor('gemini')
+    const launch = {
+      mcpServers: [
+        { name: 'own', command: 'own-server', args: [], env: [] },
+        ...acpBotMcpServers(tools)
+      ],
+      orcaMcpServerNames: tools.orcaServerNames
+    }
+    let asked = 0
+    const bridged = acpSessionMcpServers(launch, { agentCapabilities: {} }, () => {
+      asked += 1
+      return acpStdioBridgeFor('/Apps/Orca/bin/orca', 'darwin')
+    })
+    const env = [
+      { name: CODEMODE_MCP_BRIDGE_HEADERS_ENV, value: JSON.stringify({ authorization: BEARER }) }
+    ]
+    expect(asked).toBe(1)
+    expect(bridged).toEqual([
+      { name: 'own', command: 'own-server', args: [], env: [] },
+      { name: 'orca', command: '/Apps/Orca/bin/orca', args: ['mcp', 'bridge', '--url', URL], env },
+      {
+        name: 'fake',
+        command: '/Apps/Orca/bin/orca',
+        args: ['mcp', 'bridge', '--url', FAKE_URL],
+        env
+      }
+    ])
+    // The token rides in env only.
+    expect(JSON.stringify(bridged.map((server) => 'args' in server && server.args))).not.toContain(
+      TOKEN
+    )
+    expect(acpCodemodeUnavailableRow(launch, bridged, 'p1')).toEqual([])
+    const winCmd = acpStdioBridgeFor('C:\\orca\\orca.cmd', 'win32')(bridged[1]!)
+    expect(winCmd).toBeNull()
+    const win = acpStdioBridgeFor('C:\\orca\\orca.cmd', 'win32')(acpBotMcpServers(tools)[0]!)
+    expect(win).toMatchObject({ command: 'cmd', args: expect.arrayContaining(['/c']) })
   })
 })
 

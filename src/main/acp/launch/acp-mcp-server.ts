@@ -1,5 +1,6 @@
 import type { InitializeResponse, McpServer } from '../generated/acp-protocol.generated'
 import type { ProviderTimelineEvent } from '../../native-chat/agent-session-timeline/provider-timeline-event'
+import { thisAppAcpStdioBridge, type AcpStdioBridge } from './acp-mcp-stdio-bridge'
 
 /** An MCP server as a bot or an agent's config file names it. */
 export type AcpMcpServerSource =
@@ -30,15 +31,27 @@ export function acpMcpServer(server: AcpMcpServerSource): McpServer {
     : { name: server.name, command: server.command, args: [...server.args], env: pairs(server.env) }
 }
 
-/** The launch's servers for this agent; the ones Orca serves need it to say it takes MCP over HTTP. */
+/** The launch's servers for this agent. The ones Orca serves go over HTTP to an agent that says it
+ *  takes MCP over HTTP; to any other they go through `orca mcp bridge` over stdio, when this app has
+ *  its CLI to run, and are left out when it hasn't. */
 export function acpSessionMcpServers(
   launch: { mcpServers?: McpServer[]; orcaMcpServerNames?: readonly string[] },
-  initialized: Pick<InitializeResponse, 'agentCapabilities'>
+  initialized: Pick<InitializeResponse, 'agentCapabilities'>,
+  stdioBridge: () => AcpStdioBridge | null = thisAppAcpStdioBridge
 ): McpServer[] {
   const servers = launch.mcpServers ?? []
-  return initialized.agentCapabilities?.mcpCapabilities?.http === true
-    ? servers
-    : servers.filter((server) => !launch.orcaMcpServerNames?.includes(server.name))
+  if (initialized.agentCapabilities?.mcpCapabilities?.http === true) {
+    return servers
+  }
+  let bridge: AcpStdioBridge | null | undefined
+  return servers.flatMap((server) => {
+    if (!launch.orcaMcpServerNames?.includes(server.name)) {
+      return [server]
+    }
+    bridge = bridge === undefined ? stdioBridge() : bridge
+    const bridged = bridge?.(server) ?? null
+    return bridged ? [bridged] : []
+  })
 }
 
 /** The chat's note that code mode's server didn't reach this agent; none when it did. */
@@ -60,7 +73,7 @@ export function acpCodemodeUnavailableRow(
       body: {
         kind: 'status',
         tone: 'warning',
-        text: 'Code mode is unavailable for this agent: it cannot take MCP servers over HTTP.'
+        text: 'Code mode is unavailable for this agent: it cannot take MCP servers over HTTP, and Orca has no CLI here to bridge them over stdio.'
       },
       join: { thread: providerSessionId }
     }
