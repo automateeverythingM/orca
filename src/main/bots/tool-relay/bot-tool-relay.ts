@@ -20,7 +20,9 @@ import {
 } from '../tool-oauth/bot-tool-credential-source'
 import { RelayAdmission, type RelayCall } from './bot-tool-relay-admission'
 import { composioHeaderSource } from './bot-tool-relay-composio'
-import { MCP_HOST_LIST_RELAY_OWNER, RelayGrants, type RelayFolders } from './bot-tool-relay-grants'
+import { MCP_HOST_LIST_RELAY_OWNER, type RelayFolders } from './bot-tool-relay-grants'
+import { KeptRelayGrants, type RelayGrantAnswer } from './bot-tool-relay-kept-grants'
+import type { ToolRelayKeep } from './bot-tool-relay-fronts'
 import { readBody, RelayRefusal } from './bot-tool-relay-requests'
 import {
   botCallerKey,
@@ -53,7 +55,8 @@ export class BotToolRelay {
   private port = 0
   private listening: Promise<number> | null = null
   private stopListeningForEnds: (() => void) | null = null
-  private readonly grants = new RelayGrants()
+  /** Tokens, and the daemon-held fronts that agents outliving the app reach the relay by. */
+  readonly kept = new KeptRelayGrants(() => this.listen().then(() => this.server))
   private readonly sessions = new RelaySessions()
   private readonly problems = new BoundedMap<string, string>({ maxEntries: MAX_TRACKED_PROBLEMS })
   private readonly admission = new RelayAdmission()
@@ -81,21 +84,27 @@ export class BotToolRelay {
    * The relay's address and the owner's token for this run of Orca; starts listening on first use.
    * The token reaches only `folders`, as the owner's latest launch named them.
    */
-  async grant(owner: string, folders: RelayFolders): Promise<{ origin: string; token: string }> {
-    const port = await this.listen()
-    return { origin: `http://127.0.0.1:${port}`, token: this.grants.grant(owner, folders) }
+  grant(
+    owner: string,
+    folders: RelayFolders,
+    /** A chat's launch, whose agent may outlive this app: it gets a daemon-held front when it can. */
+    options: { keepFor?: ToolRelayKeep } = {}
+  ): Promise<RelayGrantAnswer> {
+    const origin = async () => `http://127.0.0.1:${await this.listen()}`
+    return this.kept.grant(owner, folders, origin, options.keepFor)
   }
 
-  /** The bot a token was granted to in this run of Orca; null once revoked or from another run. */
+  /** The bot a token was granted to; null once revoked, or for one no kept agent carries. */
   botOf(token: string): string | null {
-    const owner = this.grants.of(token)?.owner ?? null
+    const owner = this.kept.of(token)?.owner ?? null
     return owner === MCP_HOST_LIST_RELAY_OWNER ? null : owner
   }
 
-  /** A deleted bot's token stops working at once, and its open calls are cut. */
-  revoke(botId: string): void {
-    this.grants.revoke(botId)
+  /** A deleted bot's token stops working and its calls are cut at once; daemons then drop its kept grants. */
+  async revoke(botId: string): Promise<void> {
+    const dropped = this.kept.revoke(botId)
     this.admission.abortWhere((call) => call.callerKey === botCallerKey(botId), CREDENTIAL_ENDED)
+    await dropped
   }
 
   /** A caller whose token ended: its open calls are cut and its upstream sessions forgotten. */
@@ -111,6 +120,7 @@ export class BotToolRelay {
 
   /** Stops listening, drops open calls, and forgets every token, session and problem. */
   close(): void {
+    this.kept.close()
     this.processes()?.close()
     this.admission.abortWhere(() => true, CREDENTIAL_ENDED)
     this.stopListeningForEnds?.()
@@ -120,7 +130,6 @@ export class BotToolRelay {
     this.server = null
     this.port = 0
     this.listening = null
-    this.grants.clear()
     this.sessions.clear()
     this.problems.clear()
   }
@@ -161,15 +170,23 @@ export class BotToolRelay {
     let call: RelayCall | null = null
     let label = ''
     try {
-      const { method, target } = resolveRelayTarget(this.routes, this.grants, req, this.port)
+      const { method, target } = await resolveRelayTarget(
+        this.routes,
+        this.kept,
+        req,
+        res,
+        this.port
+      )
       label = `${target.callerKey} ${target.entry} ${method}`
       // Counted before any wait for a token, so slow refreshes can't pile up calls.
-      call = this.admission.admit(
-        target.callerKey,
-        method,
-        credentialKey(target.folder, target.entry),
-        !target.shared,
-        target.process !== undefined
+      call = this.kept.admitThroughFront(req, res, () =>
+        this.admission.admit(
+          target.callerKey,
+          method,
+          credentialKey(target.folder, target.entry),
+          !target.shared,
+          target.process !== undefined
+        )
       )
       if (!call) {
         throw new RelayRefusal(429, 'Too many tool calls at once.')

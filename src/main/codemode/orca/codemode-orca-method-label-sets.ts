@@ -105,6 +105,7 @@ export const CODEMODE_ORCA_PRIVATE_READ_METHODS: ReadonlySet<string> = new Set([
   'agent.read',
   'agentSession.history',
   'agentSession.item',
+  'agentSession.backgroundCommand',
   'agentSession.readVisual',
   'agentSession.conversationOutline',
   'agentSession.currentRequests',

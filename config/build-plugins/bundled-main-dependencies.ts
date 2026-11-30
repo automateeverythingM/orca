@@ -21,5 +21,7 @@ export const BUNDLED_MAIN_DEPENDENCIES = new Set([
   'zod',
   'semver',
   // Code mode server and bot OAuth; was bundled as a devDependency, so packaging ships no copy.
-  '@modelcontextprotocol/sdk'
+  '@modelcontextprotocol/sdk',
+  // Loaded via dynamic import() in pairing flows; bundling avoids shipping 29 CLI-only yargs/pngjs deps.
+  'qrcode'
 ])

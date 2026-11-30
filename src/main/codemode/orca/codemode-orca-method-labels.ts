@@ -74,6 +74,7 @@ export const CODEMODE_ORCA_LABEL_OVERRIDES: ReadonlyMap<string, OrcaMethodLabel>
     'workspaceCleanup.runNow',
     'agentSession.rewind',
     'agentSession.conversationCommand',
+    'agentSession.endHostChats',
     'orchestration.taskCreate',
     // Its `status` can complete a gate-blocked task, which readies and dispatches dependents.
     'orchestration.taskUpdate',

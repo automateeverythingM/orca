@@ -110,6 +110,7 @@ import {
   AntigravityChatSignInCompleteParams,
   AntigravityChatSignInFlowParams,
   AntigravityChatSignInStartParams,
+  AntigravityLoginUnsubscribeParams,
   AntigravityUnheldTerminalsParams
 } from './accounts/antigravity-accounts-params'
 import {
@@ -618,6 +619,7 @@ import {
 import {
   ManagedServerRecover,
   ManagedServerSelector,
+  ManagedServerStatus,
   ManagedServerUpdate
 } from './host-management/managed-server-params'
 import {
@@ -970,6 +972,7 @@ import {
   DictationStart,
   OpenAiSpeechKeySet,
   SpeechModelAction,
+  SpeechModelDelete,
   SpeechSetupRead
 } from './speech/speech-params'
 import {
@@ -1010,6 +1013,7 @@ import {
   AcknowledgeAttentionParams,
   AgentsParams,
   AvailabilityParams,
+  BackgroundCommandParams,
   ConversationCommandParams,
   HandoffStatusParams,
   HistoryParams,
@@ -1196,6 +1200,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'accounts.antigravityChatSignInStart': AntigravityChatSignInStartParams,
   'accounts.antigravityChatSignInSubscribe': null,
   'accounts.antigravityList': AntigravityAccountTargetParams,
+  'accounts.antigravityLoginSubscribe': null,
+  'accounts.antigravityLoginUnsubscribe': AntigravityLoginUnsubscribeParams,
   'accounts.antigravityMoveUnheldTerminals': AntigravityUnheldTerminalsParams,
   'accounts.antigravityReadCurrent': AntigravityAccountTargetParams,
   'accounts.antigravityRemove': AntigravityAccountMutationParams,
@@ -1246,6 +1252,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.acknowledgeAttention': AcknowledgeAttentionParams,
   'agentSession.agents': AgentsParams,
   'agentSession.approveAutoReviewDenial': AutoReviewApprovalParams,
+  'agentSession.backgroundCommand': BackgroundCommandParams,
   'agentSession.cancel': CancelParams,
   'agentSession.cancelUsageLimitContinue': CancelUsageLimitContinueParams,
   'agentSession.close': OptionsParams,
@@ -1258,6 +1265,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.createSupport': CreateSupportParams,
   'agentSession.currentRequests': CurrentRequestsParams,
   'agentSession.delete': OptionsParams,
+  'agentSession.endHostChats': null,
   'agentSession.ensure': AttachParams,
   'agentSession.handoffStatus': HandoffStatusParams,
   'agentSession.history': HistoryParams,
@@ -2005,7 +2013,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'managedServer.forget': ManagedServerSelector,
   'managedServer.recover': ManagedServerRecover,
   'managedServer.rollback': ManagedServerSelector,
-  'managedServer.status': ManagedServerSelector,
+  'managedServer.status': ManagedServerStatus,
   'managedServer.stop': ManagedServerSelector,
   'managedServer.update': ManagedServerUpdate,
   'markdown.readTab': ActivateTab,
@@ -2291,7 +2299,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'speech.dictation.finish': DictationHandle,
   'speech.dictation.setup': DictationSetup,
   'speech.dictation.start': DictationStart,
-  'speech.models.delete': SpeechModelAction,
+  'speech.models.delete': SpeechModelDelete,
   'speech.models.download': SpeechModelAction,
   'speech.models.list': SpeechSetupRead,
   'speech.openAiKey.clear': null,

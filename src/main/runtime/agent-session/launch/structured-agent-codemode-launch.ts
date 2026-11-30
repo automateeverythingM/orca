@@ -134,7 +134,12 @@ export async function withSessionCodemode(
  */
 export async function launchToolServers(
   sources: Parameters<typeof withSessionCodemode>[1] & {
-    resolveToolServers?: (record: AgentSessionRecord, root: string) => Promise<SessionMcpTools>
+    resolveToolServers?: (
+      record: AgentSessionRecord,
+      root: string,
+      relays: boolean,
+      spawnToken?: string
+    ) => Promise<SessionMcpTools>
   },
   record: AgentSessionRecord,
   root: string,
@@ -143,10 +148,12 @@ export async function launchToolServers(
     env: () => Promise<Record<string, string>>
     permissionMode: AgentChatPermissionChoice | undefined
     starts: { codemode: boolean; launchId: string } | undefined
+    relays: boolean
+    spawnToken: string | undefined
   }
 ): Promise<SessionMcpTools> {
   const own = sources.resolveToolServers
-    ? await sources.resolveToolServers(record, root)
+    ? await sources.resolveToolServers(record, root, launch.relays, launch.spawnToken)
     : SessionMcpTools.none
   const { starts } = launch
   // The setting first: a launch without code mode never resolves the agent's environment here.

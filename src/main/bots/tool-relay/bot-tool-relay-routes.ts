@@ -1,15 +1,16 @@
 // Route families added to the relay beside its bots' and host list's tools (code mode's connectors):
 // each names its targets by path, resolves its own tokens to a caller, and says per request whether
 // that caller may reach that target.
-import type { IncomingMessage } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { BotToolCredentialSource } from '../tool-oauth/bot-tool-credential-source'
 import {
   MCP_HOST_LIST_RELAY_OWNER,
   relayToolPath,
   type RelayFolders,
-  type RelayGrants,
+  type RelayGrant,
   type RelayToolPath
 } from './bot-tool-relay-grants'
+import type { KeptRelayGrants } from './bot-tool-relay-kept-grants'
 import { RelayRefusal } from './bot-tool-relay-requests'
 
 export type RelayAllowance = { ok: true } | { ok: false; status: 403 | 404; message: string }
@@ -90,13 +91,7 @@ export function routedTarget(
 }
 
 /** The bot's or the host's token's reach to a tool or command server under its folder. */
-export function grantTarget(
-  grants: Pick<RelayGrants, 'of'>,
-  match: RelayToolPath,
-  authorization: string | undefined
-): RelayTarget {
-  const token = /^Bearer (\S+)$/.exec(authorization ?? '')?.[1]
-  const grant = token ? grants.of(token) : undefined
+export function grantTarget(grant: RelayGrant | null, match: RelayToolPath): RelayTarget {
   if (!grant) {
     throw new RelayRefusal(401, 'This tool needs the bot’s Orca token.')
   }
@@ -140,19 +135,16 @@ export class RelayRoutes {
   }
 }
 
-/** Checks loopback origin/host, matches the route or tool path, and authorizes the target. */
-export function resolveRelayTarget(
+/** Checks loopback origin/host (or daemon front), matches the route or tool path, and authorizes the target. */
+export async function resolveRelayTarget(
   routes: RelayRoutes,
-  grants: Pick<RelayGrants, 'of'>,
+  kept: Pick<KeptRelayGrants, 'answers' | 'bearer'>,
   req: IncomingMessage,
+  res: ServerResponse,
   port: number
-): { method: string; target: RelayTarget } {
-  const host = req.headers.host
+): Promise<{ method: string; target: RelayTarget }> {
   // A browser page can reach loopback too; Orca's agents send no Origin and name this address.
-  if (
-    req.headers.origin !== undefined ||
-    (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)
-  ) {
+  if (!kept.answers(req, res, port) || req.headers.origin !== undefined) {
     throw new RelayRefusal(403, 'Not allowed.')
   }
   const url = req.url ?? ''
@@ -167,6 +159,6 @@ export function resolveRelayTarget(
   }
   const target = routed
     ? routedTarget(routed.route, routed.targetId, req.headers.authorization)
-    : grantTarget(grants, match!, req.headers.authorization)
+    : grantTarget(await kept.bearer(req), match!)
   return { method, target }
 }
