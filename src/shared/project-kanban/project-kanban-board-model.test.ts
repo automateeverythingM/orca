@@ -6,7 +6,13 @@ import {
   mergePulledExternalTickets,
   normalizeNotionDatabaseId
 } from './project-kanban-board-model'
-import { buildJiraPullJql, filterNotionPulledTickets } from './project-kanban-pull-filters'
+import {
+  buildJiraEpicsListJql,
+  buildJiraPullJql,
+  collectBoardEpics,
+  filterNotionPulledTickets,
+  ticketMatchesEpicFilter
+} from './project-kanban-pull-filters'
 import {
   buildKanbanProjectScopes,
   projectGroupScopeId,
@@ -270,5 +276,65 @@ describe('project-kanban-board-model', () => {
     expect(resolveScopeIdForRepoId(scopes, 'repo-api')).toBe('group:grp-goin')
     expect(resolveScopeIdForRepoId(scopes, 'repo-web')).toBe('group:grp-goin')
     expect(resolveScopeIdForRepoId(scopes, 'repo-platform')).toBe('repo-platform')
+  })
+
+  it('builds Epic JQL and collects/filters board Epics accurately', () => {
+    expect(buildJiraEpicsListJql('ENG')).toBe(
+      'project = "ENG" AND issuetype = Epic ORDER BY updated DESC'
+    )
+    expect(
+      buildJiraPullJql({
+        enabled: true,
+        projectKey: 'ENG',
+        pullScope: 'epic',
+        epicKey: 'eng-100',
+        excludeDone: false,
+        statusMap: {},
+        syncStatusBack: false
+      })
+    ).toBe('(key = "ENG-100" OR parent = "ENG-100") ORDER BY updated DESC')
+
+    const board = mergePulledExternalTickets(
+      createEmptyProjectBoard('repo-1'),
+      [
+        {
+          source: 'jira',
+          externalId: 'ENG-100',
+          externalKey: 'ENG-100',
+          issueType: 'Epic',
+          title: 'Payments v2',
+          description: '',
+          labels: []
+        },
+        {
+          source: 'jira',
+          externalId: 'ENG-101',
+          externalKey: 'ENG-101',
+          issueType: 'Story',
+          epicKey: 'ENG-100',
+          epicTitle: 'Payments v2',
+          title: 'Stripe webhook handler',
+          description: '',
+          labels: []
+        },
+        {
+          source: 'jira',
+          externalId: 'ENG-200',
+          externalKey: 'ENG-200',
+          issueType: 'Task',
+          title: 'Unrelated chore',
+          description: '',
+          labels: []
+        }
+      ],
+      undefined,
+      1_000
+    ).board
+
+    const epics = collectBoardEpics(board.tickets)
+    expect(epics).toEqual([{ key: 'ENG-100', title: 'Payments v2', ticketCount: 2 }])
+    expect(
+      board.tickets.filter((t) => ticketMatchesEpicFilter(t, 'ENG-100')).map((t) => t.externalKey)
+    ).toEqual(['ENG-100', 'ENG-101'])
   })
 })

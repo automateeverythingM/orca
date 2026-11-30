@@ -73,6 +73,9 @@ export type KanbanTicket = {
   description: string
   contextNotes: string
   priority?: string
+  issueType?: string
+  epicKey?: string
+  epicTitle?: string
   labels: string[]
   assignee?: string
   worktreeId?: string
@@ -82,13 +85,14 @@ export type KanbanTicket = {
   lastSyncedAt?: number
 }
 
-export type JiraPullScope = 'assigned' | 'active_sprint' | 'open' | 'custom_jql'
+export type JiraPullScope = 'assigned' | 'active_sprint' | 'epic' | 'open' | 'custom_jql'
 
 export type ProjectJiraSourceConfig = {
   enabled: boolean
   siteId?: string
   projectKey: string
   pullScope?: JiraPullScope
+  epicKey?: string
   excludeDone?: boolean
   labelFilter?: string
   jql?: string
@@ -152,6 +156,9 @@ export type NotionPulledTicket = {
   description: string
   externalStatus?: string
   priority?: string
+  issueType?: string
+  epicKey?: string
+  epicTitle?: string
   labels: string[]
   assignee?: string
   updatedAt: number

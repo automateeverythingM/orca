@@ -3597,6 +3597,10 @@
       "sessionCount_one": "{{count}} session",
       "sessionCount_other": "{{count}} sessions"
     },
+    "epic": {
+      "childCount_one": "{{count}} child issue",
+      "childCount_other": "{{count}} child issues"
+    },
     "headerGroupSummary_one": "{{project}} ({{repos}} repos) · {{count}} ticket",
     "headerGroupSummary_other": "{{project}} ({{repos}} repos) · {{count}} tickets",
     "headerSummary_one": "{{project}} · {{count}} ticket",

@@ -31,6 +31,8 @@ type JiraSourceConfigTabProps = {
   onJiraPullScopeChange: (scope: JiraPullScope) => void
   jiraExcludeDone: boolean
   onJiraExcludeDoneChange: (exclude: boolean) => void
+  jiraEpicKey: string
+  onJiraEpicKeyChange: (epicKey: string) => void
   jiraLabelFilter: string
   onJiraLabelFilterChange: (label: string) => void
   jiraJql: string
@@ -59,6 +61,8 @@ export function JiraSourceConfigTab({
   onJiraPullScopeChange,
   jiraExcludeDone,
   onJiraExcludeDoneChange,
+  jiraEpicKey,
+  onJiraEpicKeyChange,
   jiraLabelFilter,
   onJiraLabelFilterChange,
   jiraJql,
@@ -83,6 +87,7 @@ export function JiraSourceConfigTab({
         projectKey: jiraProjectKey,
         pullScope: jiraPullScope,
         excludeDone: jiraExcludeDone,
+        epicKey: jiraEpicKey,
         labelFilter: jiraLabelFilter,
         jql: jiraJql,
         statusMap: {},
@@ -93,6 +98,7 @@ export function JiraSourceConfigTab({
       jiraProjectKey,
       jiraPullScope,
       jiraExcludeDone,
+      jiraEpicKey,
       jiraLabelFilter,
       jiraJql,
       jiraSyncBack
@@ -253,6 +259,9 @@ export function JiraSourceConfigTab({
               <SelectItem value="open">
                 {t('projectKanban.sources.scopeOpen', 'All project issues')}
               </SelectItem>
+              <SelectItem value="epic">
+                {t('projectKanban.sources.scopeEpic', 'One Epic')}
+              </SelectItem>
               <SelectItem value="custom_jql">
                 {t('projectKanban.sources.scopeCustomJql', 'Custom JQL')}
               </SelectItem>
@@ -276,6 +285,27 @@ export function JiraSourceConfigTab({
             value={jiraJql}
             onChange={(event) => onJiraJqlChange(event.target.value)}
           />
+        </div>
+      ) : jiraPullScope === 'epic' ? (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label variant="settings" htmlFor="kanban-jira-epic-key">
+              {t('projectKanban.sources.jiraEpicKeyLabel', 'Epic key')}
+            </Label>
+            <Input
+              id="kanban-jira-epic-key"
+              variant="code"
+              placeholder={t('projectKanban.epic.keyPlaceholder', 'Epic key (e.g. ENG-100)')}
+              value={jiraEpicKey}
+              onChange={(event) => onJiraEpicKeyChange(event.target.value)}
+            />
+          </div>
+          <div className="flex items-end justify-between rounded-lg border border-border/70 px-3 py-2">
+            <span className="text-xs font-medium">
+              {t('projectKanban.sources.excludeDoneLabel', 'Exclude Done')}
+            </span>
+            <Switch checked={jiraExcludeDone} onCheckedChange={onJiraExcludeDoneChange} />
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3">

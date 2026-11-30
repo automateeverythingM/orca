@@ -121,6 +121,9 @@ function sanitizeTicket(
     description: typeof raw.description === 'string' ? raw.description : '',
     contextNotes: typeof raw.contextNotes === 'string' ? raw.contextNotes : '',
     ...(typeof raw.priority === 'string' ? { priority: raw.priority } : {}),
+    ...(typeof raw.issueType === 'string' ? { issueType: raw.issueType } : {}),
+    ...(typeof raw.epicKey === 'string' ? { epicKey: raw.epicKey } : {}),
+    ...(typeof raw.epicTitle === 'string' ? { epicTitle: raw.epicTitle } : {}),
     labels,
     ...(typeof raw.assignee === 'string' ? { assignee: raw.assignee } : {}),
     ...(typeof raw.worktreeId === 'string' ? { worktreeId: raw.worktreeId } : {}),
@@ -175,6 +178,9 @@ function sanitizeBoard(repoId: string, raw: unknown): ProjectKanbanBoard | null 
       ...(typeof src.siteId === 'string' ? { siteId: src.siteId } : {}),
       projectKey: typeof src.projectKey === 'string' ? src.projectKey : '',
       ...(isJiraPullScope(src.pullScope) ? { pullScope: src.pullScope } : {}),
+      ...(typeof src.epicKey === 'string' && src.epicKey.trim()
+        ? { epicKey: src.epicKey.trim().toUpperCase() }
+        : {}),
       ...(typeof src.excludeDone === 'boolean' ? { excludeDone: src.excludeDone } : {}),
       ...(typeof src.labelFilter === 'string' && src.labelFilter.trim()
         ? { labelFilter: src.labelFilter.trim() }

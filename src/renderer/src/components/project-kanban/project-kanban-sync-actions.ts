@@ -13,6 +13,7 @@ import type {
   ProjectNotionSourceConfig
 } from '../../../../shared/project-kanban/project-kanban-types'
 import { translate } from '@/i18n/i18n'
+import { mapJiraIssueToCandidate } from './project-kanban-epic-actions'
 import { persistProjectBoard } from './use-project-kanban-store'
 
 export type ExternalTicketCandidatesResult =
@@ -42,19 +43,7 @@ export async function fetchJiraCandidates(
     return {
       ok: true,
       querySummary: jql,
-      candidates: issues.map((issue) => ({
-        source: 'jira',
-        externalId: issue.key,
-        externalKey: issue.key,
-        externalUrl: issue.url,
-        externalStatus: issue.status?.name,
-        title: issue.title,
-        description: issue.description ?? '',
-        priority: issue.priority?.name,
-        labels: issue.labels ?? [],
-        assignee: issue.assignee?.displayName,
-        updatedAt: Date.parse(issue.updatedAt) || Date.now()
-      }))
+      candidates: issues.map((issue) => mapJiraIssueToCandidate(issue))
     }
   } catch (error) {
     return {

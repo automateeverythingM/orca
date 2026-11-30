@@ -21,6 +21,7 @@ export function useJiraSourceForm(board: ProjectKanbanBoard, defaultJiraProjectK
     board.jiraSource?.pullScope ?? (board.jiraSource?.jql?.trim() ? 'custom_jql' : 'assigned')
   )
   const [jiraExcludeDone, setJiraExcludeDone] = useState(board.jiraSource?.excludeDone ?? true)
+  const [jiraEpicKey, setJiraEpicKey] = useState(board.jiraSource?.epicKey ?? '')
   const [jiraLabelFilter, setJiraLabelFilter] = useState(board.jiraSource?.labelFilter ?? '')
   const [jiraJql, setJiraJql] = useState(board.jiraSource?.jql ?? '')
   const [jiraSyncBack, setJiraSyncBack] = useState(board.jiraSource?.syncStatusBack ?? false)
@@ -77,7 +78,7 @@ export function useJiraSourceForm(board: ProjectKanbanBoard, defaultJiraProjectK
   }
 
   const buildConfig = (): ProjectJiraSourceConfig | undefined => {
-    if (!jiraEnabled && !jiraProjectKey.trim() && !jiraJql.trim()) {
+    if (!jiraEnabled && !jiraProjectKey.trim() && !jiraJql.trim() && !jiraEpicKey.trim()) {
       return undefined
     }
     return {
@@ -86,6 +87,7 @@ export function useJiraSourceForm(board: ProjectKanbanBoard, defaultJiraProjectK
       projectKey: jiraProjectKey.trim(),
       pullScope: jiraPullScope,
       excludeDone: jiraExcludeDone,
+      ...(jiraEpicKey.trim() ? { epicKey: jiraEpicKey.trim().toUpperCase() } : {}),
       ...(jiraLabelFilter.trim() ? { labelFilter: jiraLabelFilter.trim() } : {}),
       ...(jiraJql.trim() ? { jql: jiraJql.trim() } : {}),
       statusMap: board.jiraSource?.statusMap ?? {},
@@ -107,6 +109,8 @@ export function useJiraSourceForm(board: ProjectKanbanBoard, defaultJiraProjectK
       onJiraPullScopeChange: setJiraPullScope,
       jiraExcludeDone,
       onJiraExcludeDoneChange: setJiraExcludeDone,
+      jiraEpicKey,
+      onJiraEpicKeyChange: setJiraEpicKey,
       jiraLabelFilter,
       onJiraLabelFilterChange: setJiraLabelFilter,
       jiraJql,

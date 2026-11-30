@@ -31919,7 +31919,8 @@
     },
     "common": {
       "cancel": "Cancel",
-      "save": "Save"
+      "save": "Save",
+      "close": "Close"
     },
     "switcher": {
       "label": "Dashboard view",
@@ -31982,7 +31983,9 @@
       "assigneeFilterLabel": "Assignee filter (optional)",
       "assigneeFilterPlaceholder": "e.g. Marko",
       "tagFilterLabel": "Tag filter (optional)",
-      "tagFilterPlaceholder": "e.g. backend"
+      "tagFilterPlaceholder": "e.g. backend",
+      "scopeEpic": "One Epic",
+      "jiraEpicKeyLabel": "Epic key"
     },
     "stages": {
       "moveUp": "Move stage up",
@@ -32070,7 +32073,8 @@
       "jira": "Jira",
       "notion": "Notion",
       "manual": "Manual",
-      "activeAgents": "Active Agents"
+      "activeAgents": "Active Agents",
+      "allEpics": "All Epics"
     },
     "search": {
       "placeholder": "Search tickets, keys, notes, or sessions…",
@@ -32109,7 +32113,8 @@
       "loading": "Fetching tickets…",
       "empty": "No tickets match the current project filter rules.",
       "onBoard": "On board",
-      "submit": "Import Selected ({{count}})"
+      "submit": "Import Selected ({{count}})",
+      "tabEpic": "Pull Epic"
     },
     "headerSummary_one": "{{project}} · {{count}} ticket",
     "headerSummary_other": "{{project}} · {{count}} tickets",
@@ -32118,7 +32123,25 @@
       "activeBadge": "Active"
     },
     "headerGroupSummary_one": "{{project}} ({{repos}} repos) · {{count}} ticket",
-    "headerGroupSummary_other": "{{project}} ({{repos}} repos) · {{count}} tickets"
+    "headerGroupSummary_other": "{{project}} ({{repos}} repos) · {{count}} tickets",
+    "epic": {
+      "importedSingle": "Imported {{key}} as a unified Epic container",
+      "pickPlaceholder": "Pick a Jira Epic…",
+      "enterManually": "Enter Epic key manually…",
+      "keyPlaceholder": "Epic key (e.g. ENG-100)",
+      "load": "Load Epic",
+      "loading": "Loading Epic and child issues…",
+      "badge": "Epic",
+      "childCount_one": "{{count}} child issue",
+      "childCount_other": "{{count}} child issues",
+      "importOneContainer": "Import as 1 Epic Container",
+      "importWithChildren": "Import Epic + {{count}} Selected Children",
+      "noChildren": "No child issues found under this Epic. You can still import it as a single Epic container and group Coding, Review, QA, and E2E sessions inside it.",
+      "emptyHint": "Pick a Jira Epic above or enter its key to pull it onto this project board and group Coding, Review, QA, Critique, and E2E sessions around it.",
+      "enterKey": "Enter or select an Epic key (e.g. ENG-100).",
+      "notFound": "Epic {{key}} was not found in Jira.",
+      "loadFailed": "Failed to fetch Epic from Jira."
+    }
   },
   "orchestration": {
     "progressNote": {

@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react'
+import type { KanbanEpicOption } from '../../../../shared/project-kanban/project-kanban-pull-filters'
 import type {
   KanbanTicketSource,
   ProjectKanbanBoard
@@ -6,6 +7,13 @@ import type {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -18,6 +26,9 @@ type ProjectKanbanToolbarProps = {
   onQueryChange: (query: string) => void
   sourceFilter: KanbanSourceFilter
   onSourceFilterChange: (filter: KanbanSourceFilter) => void
+  epicOptions: readonly KanbanEpicOption[]
+  epicFilter: string | null
+  onEpicFilterChange: (epicKey: string | null) => void
   searchInputRef: React.RefObject<HTMLInputElement | null>
   isMac: boolean
 }
@@ -28,6 +39,9 @@ export function ProjectKanbanToolbar({
   onQueryChange,
   sourceFilter,
   onSourceFilterChange,
+  epicOptions,
+  epicFilter,
+  onEpicFilterChange,
   searchInputRef,
   isMac
 }: ProjectKanbanToolbarProps): React.JSX.Element {
@@ -89,10 +103,36 @@ export function ProjectKanbanToolbar({
         ))}
       </div>
 
+      {epicOptions.length > 0 ? (
+        <div className="w-[180px] shrink-0">
+          <Select
+            value={epicFilter ?? '__all__'}
+            onValueChange={(value) => onEpicFilterChange(value === '__all__' ? null : value)}
+          >
+            <SelectTrigger size="xs" className="w-full">
+              <SelectValue placeholder={t('projectKanban.filter.allEpics', 'All Epics')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">
+                {t('projectKanban.filter.allEpics', 'All Epics')}
+              </SelectItem>
+              {epicOptions.map((item) => (
+                <SelectItem key={item.key} value={item.key}>
+                  <span className="font-mono">{item.key}</span> · {item.title} ({item.ticketCount})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+
       {board.jiraSource?.enabled ? (
         <Badge variant="referenceLabel">
           {t('projectKanban.badge.jira', 'Jira: {{target}}', {
-            target: board.jiraSource.projectKey || 'JQL'
+            target:
+              board.jiraSource.pullScope === 'epic' && board.jiraSource.epicKey
+                ? board.jiraSource.epicKey
+                : board.jiraSource.projectKey || 'JQL'
           })}
         </Badge>
       ) : null}

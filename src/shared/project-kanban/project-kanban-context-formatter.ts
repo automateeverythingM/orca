@@ -47,6 +47,12 @@ export function formatTicketContextMarkdown(
   if (ticket.priority) {
     meta.push(`- **Priority:** ${ticket.priority}`)
   }
+  if (ticket.issueType) {
+    meta.push(`- **Type:** ${ticket.issueType}`)
+  }
+  if (ticket.epicKey) {
+    meta.push(`- **Epic:** ${ticket.epicKey}${ticket.epicTitle ? ` — ${ticket.epicTitle}` : ''}`)
+  }
   if (ticket.assignee) {
     meta.push(`- **Assignee:** ${ticket.assignee}`)
   }

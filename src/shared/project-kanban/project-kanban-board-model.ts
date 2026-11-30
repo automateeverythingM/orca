@@ -156,6 +156,9 @@ export type ExternalTicketUpsertInput = {
   title: string
   description: string
   priority?: string
+  issueType?: string
+  epicKey?: string
+  epicTitle?: string
   labels: string[]
   assignee?: string
   updatedAt?: number
@@ -221,6 +224,9 @@ export function mergePulledExternalTickets(
           title: item.title || existing.title,
           description: item.description || existing.description,
           priority: item.priority ?? existing.priority,
+          issueType: item.issueType ?? existing.issueType,
+          epicKey: item.epicKey ?? existing.epicKey,
+          epicTitle: item.epicTitle ?? existing.epicTitle,
           labels: item.labels,
           assignee: item.assignee ?? existing.assignee,
           updatedAt: item.updatedAt ?? now,
@@ -247,6 +253,9 @@ export function mergePulledExternalTickets(
       description: item.description,
       contextNotes: '',
       priority: item.priority,
+      issueType: item.issueType,
+      epicKey: item.epicKey,
+      epicTitle: item.epicTitle,
       labels: item.labels,
       assignee: item.assignee,
       sessions: [],

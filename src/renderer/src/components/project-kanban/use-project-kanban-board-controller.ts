@@ -6,6 +6,10 @@ import type {
 } from '../../../../shared/agent-status/presentation/dashboard-snapshot'
 import { folderWorkspaceToWorktree } from '../../../../shared/folder-workspaces/folder-workspace-worktree'
 import {
+  collectBoardEpics,
+  ticketMatchesEpicFilter
+} from '../../../../shared/project-kanban/project-kanban-pull-filters'
+import {
   buildKanbanProjectScopes,
   resolveScopeIdForRepoId,
   type KanbanProjectScope
@@ -108,7 +112,14 @@ export function useProjectKanbanBoardController(
 
   const [query, setQuery] = useState('')
   const [sourceFilter, setSourceFilter] = useState<KanbanSourceFilter>('all')
+  const [epicFilter, setEpicFilter] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
+
+  const epicOptions = useMemo(() => (board ? collectBoardEpics(board.tickets) : []), [board])
+  const activeEpicFilter = useMemo(
+    () => (epicFilter && epicOptions.some((e) => e.key === epicFilter) ? epicFilter : null),
+    [epicFilter, epicOptions]
+  )
 
   const liveCardsByPaneKey = useMemo(
     () => new Map(snapshot.cards.map((card) => [card.paneKey, card])),
@@ -189,11 +200,16 @@ export function useProjectKanbanBoardController(
       } else if (sourceFilter !== 'all' && ticket.source !== sourceFilter) {
         continue
       }
+      if (!ticketMatchesEpicFilter(ticket, activeEpicFilter)) {
+        continue
+      }
       if (
         q &&
         !(
           ticket.title.toLowerCase().includes(q) ||
           (ticket.externalKey?.toLowerCase().includes(q) ?? false) ||
+          (ticket.epicKey?.toLowerCase().includes(q) ?? false) ||
+          (ticket.epicTitle?.toLowerCase().includes(q) ?? false) ||
           ticket.description.toLowerCase().includes(q) ||
           ticket.contextNotes.toLowerCase().includes(q) ||
           ticket.labels.some((l) => l.toLowerCase().includes(q)) ||
@@ -209,7 +225,7 @@ export function useProjectKanbanBoardController(
       list.sort((a, b) => a.order - b.order || b.updatedAt - a.updatedAt)
     }
     return map
-  }, [board, query, sourceFilter, liveCardsByPaneKey, liveCardsByTabId])
+  }, [board, query, sourceFilter, activeEpicFilter, liveCardsByPaneKey, liveCardsByTabId])
 
   const handleSyncAll = useCallback(
     async (targetBoard?: ProjectKanbanBoard) => {
@@ -280,6 +296,9 @@ export function useProjectKanbanBoardController(
     setQuery,
     sourceFilter,
     setSourceFilter,
+    epicOptions,
+    epicFilter: activeEpicFilter,
+    setEpicFilter,
     syncing,
     handleSyncAll,
     liveCardsByPaneKey,

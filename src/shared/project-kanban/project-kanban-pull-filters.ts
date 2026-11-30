@@ -1,13 +1,21 @@
 import type {
   JiraPullScope,
+  KanbanTicket,
   NotionPulledTicket,
   ProjectJiraSourceConfig,
   ProjectNotionSourceConfig
 } from './project-kanban-types'
 
+export type KanbanEpicOption = {
+  key: string
+  title: string
+  ticketCount: number
+}
+
 export const JIRA_PULL_SCOPES: readonly JiraPullScope[] = [
   'assigned',
   'active_sprint',
+  'epic',
   'open',
   'custom_jql'
 ]
@@ -29,7 +37,12 @@ export function buildJiraPullJql(config: ProjectJiraSourceConfig): string {
 
   const clauses: string[] = []
   const projectKey = config.projectKey.trim()
-  if (projectKey) {
+  const epicKey = config.epicKey?.trim().toUpperCase() ?? ''
+
+  if (scope === 'epic' && epicKey) {
+    const escapedEpic = escapeJqlString(epicKey)
+    clauses.push(`(key = "${escapedEpic}" OR parent = "${escapedEpic}")`)
+  } else if (projectKey) {
     clauses.push(`project = "${escapeJqlString(projectKey)}"`)
   }
 
@@ -53,6 +66,14 @@ export function buildJiraPullJql(config: ProjectJiraSourceConfig): string {
     return 'ORDER BY updated DESC'
   }
   return `${clauses.join(' AND ')} ORDER BY updated DESC`
+}
+
+export function buildJiraEpicsListJql(projectKey: string): string {
+  const key = projectKey.trim()
+  if (!key) {
+    return 'issuetype = Epic ORDER BY updated DESC'
+  }
+  return `project = "${escapeJqlString(key)}" AND issuetype = Epic ORDER BY updated DESC`
 }
 
 /** Filter pulled Notion database rows according to the project's Notion pull filter settings. */
@@ -92,4 +113,48 @@ export function filterNotionPulledTickets(
 
 export function externalTicketKey(source: 'jira' | 'notion', externalId: string): string {
   return `${source}:${externalId}`
+}
+
+export function isEpicTicket(ticket: KanbanTicket): boolean {
+  return ticket.issueType?.trim().toLowerCase() === 'epic'
+}
+
+export function collectBoardEpics(tickets: readonly KanbanTicket[]): KanbanEpicOption[] {
+  const byKey = new Map<string, KanbanEpicOption>()
+  for (const ticket of tickets) {
+    const epicKey = isEpicTicket(ticket)
+      ? ticket.externalKey?.trim().toUpperCase()
+      : ticket.epicKey?.trim().toUpperCase()
+    if (!epicKey) {
+      continue
+    }
+    const existing = byKey.get(epicKey)
+    const inferredTitle = isEpicTicket(ticket) ? ticket.title : (ticket.epicTitle ?? epicKey)
+    if (existing) {
+      existing.ticketCount += 1
+      if (existing.title === epicKey && inferredTitle && inferredTitle !== epicKey) {
+        existing.title = inferredTitle
+      }
+    } else {
+      byKey.set(epicKey, {
+        key: epicKey,
+        title: inferredTitle || epicKey,
+        ticketCount: 1
+      })
+    }
+  }
+  return [...byKey.values()].sort(
+    (a, b) => b.ticketCount - a.ticketCount || a.key.localeCompare(b.key)
+  )
+}
+
+export function ticketMatchesEpicFilter(ticket: KanbanTicket, epicKey: string | null): boolean {
+  if (!epicKey) {
+    return true
+  }
+  const normalized = epicKey.trim().toUpperCase()
+  return (
+    ticket.externalKey?.trim().toUpperCase() === normalized ||
+    ticket.epicKey?.trim().toUpperCase() === normalized
+  )
 }

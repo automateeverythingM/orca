@@ -154,6 +154,12 @@ export const KanbanTicketCard = memo(function KanbanTicketCard({
           {sourceBadgeLabel(ticket)}
         </span>
 
+        {ticket.issueType?.trim().toLowerCase() === 'epic' ? (
+          <Badge variant="secondary">{t('projectKanban.epic.badge', 'Epic')}</Badge>
+        ) : ticket.epicKey ? (
+          <Badge variant="referenceLabel">↑ {ticket.epicKey}</Badge>
+        ) : null}
+
         {ticket.priority ? (
           <span className="truncate text-3xs text-muted-foreground">{ticket.priority}</span>
         ) : null}

@@ -79,6 +79,9 @@ export function ProjectKanbanBoardView({
     setQuery,
     sourceFilter,
     setSourceFilter,
+    epicOptions,
+    epicFilter,
+    setEpicFilter,
     syncing,
     handleSyncAll,
     liveCardsByPaneKey,
@@ -260,6 +263,9 @@ export function ProjectKanbanBoardView({
             onQueryChange={setQuery}
             sourceFilter={sourceFilter}
             onSourceFilterChange={setSourceFilter}
+            epicOptions={epicOptions}
+            epicFilter={epicFilter}
+            onEpicFilterChange={setEpicFilter}
             searchInputRef={searchInputRef}
             isMac={isMac}
           />
