@@ -5,7 +5,7 @@ import { NATIVE_CHAT_APPEARANCE_ROOT_CLASS } from './appearance/native-chat-appe
 import { NativeChatFindBar } from './viewport/find/NativeChatFindBar'
 import { NativeChatFindQueryContext } from './viewport/find/native-chat-find-query'
 import { NativeChatSessionHistoryScopeContext } from './native-chat-session-history-scope'
-import { NativeChatLinkClickContext } from './links/actions/native-chat-link-click-context'
+import { NativeChatLinkProviders } from './links/actions/NativeChatLinkProviders'
 import { NativeChatRunCommandContext } from './markdown/code/native-chat-run-command-context'
 import type { NativeChatSurfaceState } from './use-native-chat-surface'
 
@@ -30,6 +30,7 @@ export function NativeChatSurface({
     appearance,
     onLinkClick,
     codeRunner,
+    openFile,
     sessionHistory,
     find,
     menu,
@@ -52,7 +53,7 @@ export function NativeChatSurface({
       style={appearance}
       data-native-chat-scheme={appearance.colorScheme}
     >
-      <NativeChatLinkClickContext value={onLinkClick}>
+      <NativeChatLinkProviders links={{ onLinkClick, openFile }}>
         <NativeChatRunCommandContext value={codeRunner}>
           <NativeChatSessionHistoryScopeContext.Provider value={sessionHistory}>
             <NativeChatFindQueryContext value={find.isOpen ? find.query : ''}>
@@ -60,7 +61,7 @@ export function NativeChatSurface({
             </NativeChatFindQueryContext>
           </NativeChatSessionHistoryScopeContext.Provider>
         </NativeChatRunCommandContext>
-      </NativeChatLinkClickContext>
+      </NativeChatLinkProviders>
 
       {menu}
       <LinkActionPopover request={linkActionRequest} onClose={closeLinkActions} />

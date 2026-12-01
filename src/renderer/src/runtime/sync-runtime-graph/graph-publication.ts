@@ -1,4 +1,5 @@
 import { rendererStatusGraphAccepted } from '../agent-status/renderer-status-publication'
+import { syncedPaneTitleFields } from '@/store/terminals/tabs/presentation/renderer-owned-pane-title'
 import { getEagerPtyBufferHandle } from '@/components/terminal-pane/pty-transport/delivery/pty-dispatcher'
 import { warnTerminalLifecycleAnomaly } from '@/components/terminal-pane/layout/reconciliation/terminal-lifecycle-diagnostics'
 import {
@@ -35,6 +36,11 @@ import {
   mountedTerminalTabEntries
 } from '../hosted-terminals/mounted-surfaces/mounted-terminal-tab-registry'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
+import {
+  readLiveRuntimePaneTitle,
+  readLiveRuntimePaneTitles,
+  readLiveTerminalTabTitle
+} from '@/store/keyed-subscriptions/live-tab-title-store'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { changedActiveGroups } from './active-group-publication'
 import {
@@ -141,18 +147,22 @@ export async function syncRuntimeGraph(): Promise<void> {
           ptyId: savedPtyId
         })
       }
-      const paneTitles = state.runtimePaneTitlesByTabId[registeredTab.tabId] ?? {}
+      const paneTitles =
+        readLiveRuntimePaneTitles(state.runtimePaneTitlesByTabId, registeredTab.tabId) ?? {}
+      const paneTitleRevs =
+        state.runtimePaneTitleAuthoritativeRevisionByTabId?.[registeredTab.tabId]
       graph.leaves.push({
         tabId: registeredTab.tabId,
         worktreeId: registeredTab.worktreeId,
         leafId,
         paneRuntimeId: pane.id,
         ptyId,
-        paneTitle: paneTitles[pane.id] ?? null,
+        ...syncedPaneTitleFields(paneTitles, paneTitleRevs, pane.id),
         title: resolveRuntimeTerminalTitle(
           tab,
           generatedTitlesEnabled,
-          state.runtimePaneTitlesByTabId[registeredTab.tabId]?.[pane.id] ?? tab.title
+          readLiveRuntimePaneTitle(state.runtimePaneTitlesByTabId, registeredTab.tabId, pane.id) ??
+            readLiveTerminalTabTitle(tab.id, tab.title)
         )
       })
     }
@@ -195,7 +205,9 @@ export async function syncRuntimeGraph(): Promise<void> {
       const publishedLeafIds = new Set(liveLeaves.map(([leafId]) => leafId))
       const savedActiveLeafId = layout?.activeLeafId
       const parkedPaneIdsByPtyId = getParkedTerminalWatcherPaneIdsByPtyId(tab.id)
-      const parkedPaneTitles = state.runtimePaneTitlesByTabId[tab.id] ?? {}
+      const parkedPaneTitles =
+        readLiveRuntimePaneTitles(state.runtimePaneTitlesByTabId, tab.id) ?? {}
+      const parkedPaneTitleRevs = state.runtimePaneTitleAuthoritativeRevisionByTabId?.[tab.id]
       graph.tabs.push({
         tabId: tab.id,
         worktreeId,
@@ -222,7 +234,7 @@ export async function syncRuntimeGraph(): Promise<void> {
           paneRuntimeId: parkedPaneId ?? index + 1,
           ptyId,
           parked: true,
-          paneTitle: (parkedPaneId === undefined ? null : parkedPaneTitles[parkedPaneId]) ?? null,
+          ...syncedPaneTitleFields(parkedPaneTitles, parkedPaneTitleRevs, parkedPaneId),
           title
         })
       })

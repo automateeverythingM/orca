@@ -91,11 +91,16 @@ export function routedTarget(
 }
 
 /** The bot's or the host's token's reach to a tool or command server under its folder. */
-export function grantTarget(grant: RelayGrant | null, match: RelayToolPath): RelayTarget {
+export function grantTarget(
+  grant: RelayGrant | null,
+  match: RelayToolPath,
+  isHostRevoked?: (owner: string) => boolean
+): RelayTarget {
   if (!grant) {
     throw new RelayRefusal(401, 'This tool needs the bot’s Orca token.')
   }
-  const folder = grant.folders[match.scope]
+  const folder =
+    match.scope === 'host' && isHostRevoked?.(grant.owner) ? undefined : grant.folders[match.scope]
   if (!folder) {
     throw new RelayRefusal(404, 'This token has no such tool.')
   }
@@ -138,7 +143,7 @@ export class RelayRoutes {
 /** Checks loopback origin/host (or daemon front), matches the route or tool path, and authorizes the target. */
 export async function resolveRelayTarget(
   routes: RelayRoutes,
-  kept: Pick<KeptRelayGrants, 'answers' | 'bearer'>,
+  kept: Pick<KeptRelayGrants, 'answers' | 'bearer' | 'isHostRevoked'>,
   req: IncomingMessage,
   res: ServerResponse,
   port: number
@@ -159,6 +164,6 @@ export async function resolveRelayTarget(
   }
   const target = routed
     ? routedTarget(routed.route, routed.targetId, req.headers.authorization)
-    : grantTarget(await kept.bearer(req), match!)
+    : grantTarget(await kept.bearer(req), match!, (owner) => kept.isHostRevoked(owner))
   return { method, target }
 }

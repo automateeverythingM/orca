@@ -1,7 +1,6 @@
 import { stopAgentSessionProviderRoot } from '../../native-chat/agent-session-wire/termination/structured-agent-session-provider-exit-proof'
 import { randomUUID } from 'node:crypto'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
-import '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import * as provider from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import * as acquisition from '../../native-chat/agent-session-wire/acquisition/structured-agent-session-acquisition-errors'
 import type {
@@ -9,6 +8,7 @@ import type {
   StructuredAgentSessionAcquireInput,
   StructuredAgentSessionAdapter
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { StructuredAgentSessionAtRestCommands } from '../../native-chat/agent-session-wire/options/structured-agent-session-at-rest-commands'
 import { ProviderAcquisitionStarts } from '../../provider-process/provider-acquisition-starts'
 import { piStartExitError } from './rpc-exit-classification'
 import { compactPiRpcSession } from './rpc-compaction'
@@ -29,6 +29,7 @@ export type PiRpcSessionAdapterDeps = PiRpcSessionDeps & {
     }
   ) => Promise<PiRpcResolvedLaunch>
   readProcessStartTime?: (pid: number) => Promise<number | null>
+  atRestCommands?: StructuredAgentSessionAtRestCommands
 }
 
 export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
@@ -37,7 +38,10 @@ export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
   private readonly starts = new ProviderAcquisitionStarts<PiRpcConnection>()
   private readonly retiring = new Set<Promise<void>>()
   private readonly endings = new AgentSessionStartEndings()
-  constructor(private readonly deps: PiRpcSessionAdapterDeps) {}
+  readonly atRestCommands: PiRpcSessionAdapterDeps['atRestCommands']
+  constructor(private readonly deps: PiRpcSessionAdapterDeps) {
+    this.atRestCommands = deps.atRestCommands
+  }
 
   supportsLocation = supportsSupervisedProviderChildLocation
   supportsCreate: NonNullable<StructuredAgentSessionAdapter['supportsCreate']> = (
@@ -182,9 +186,7 @@ export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
         })
       }
     }
-  routePromptCancel(): { kind: 'dismiss' } {
-    return { kind: 'dismiss' }
-  }
+  routePromptCancel = (): { kind: 'dismiss' } => ({ kind: 'dismiss' })
   dismissPrompt: NonNullable<StructuredAgentSessionAdapter['dismissPrompt']> = (input) =>
     this.session(input.sessionId, input.fence).dialogs.respond(
       input.itemId,
@@ -255,12 +257,9 @@ export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
     }
     return true
   }
-  releaseAcquisition(input: { sessionId: string }): Promise<boolean> {
-    return this.closeSession(input.sessionId)
-  }
-  hasOwnedAcquisition(sessionId: string): boolean {
-    return this.sessions.has(sessionId)
-  }
+  releaseAcquisition = (input: { sessionId: string }): Promise<boolean> =>
+    this.closeSession(input.sessionId)
+  hasOwnedAcquisition = (sessionId: string): boolean => this.sessions.has(sessionId)
   forceCloseSession(id: string): Promise<boolean> {
     this.sessions.get(id)?.fail(new Error('Pi event sink failed'))
     return this.close(id, false)
@@ -282,11 +281,12 @@ export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
   }
   async closeAll(): Promise<void> {
     this.endings.clear()
-    await Promise.all(
-      [...this.sessions.keys()].map((id) =>
+    await Promise.all([
+      this.atRestCommands?.closeAll?.(),
+      ...[...this.sessions.keys()].map((id) =>
         stopAgentSessionProviderRoot(() => this.closeSession(id))
       )
-    )
+    ])
   }
   async drainObservedExits(): Promise<void> {
     await Promise.all([

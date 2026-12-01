@@ -28,7 +28,8 @@ const bridge: CommandHandler = async ({ flags }) => {
   try {
     process.exitCode = await bridgeMcpServer(
       async () => ({ on: true, url: target.href, headers }),
-      readOrcaCliVersion() ?? '0.0.0'
+      readOrcaCliVersion() ?? '0.0.0',
+      async () => 1
     )
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)

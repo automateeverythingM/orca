@@ -27,6 +27,7 @@ export const CODEMODE_ORCA_AGENT_LAUNCH_METHODS: ReadonlySet<string> = new Set([
 
 /** Methods that send a prompt or start a turn in an existing chat or worker: always ask. */
 export const CODEMODE_ORCA_PROMPT_METHODS: ReadonlySet<string> = new Set([
+  'agent.send',
   'agentSession.send',
   'agentSession.sendRecorded',
   'agentSession.queuedMessageSend',

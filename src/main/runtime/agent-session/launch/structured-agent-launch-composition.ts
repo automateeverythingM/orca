@@ -68,8 +68,7 @@ export type StructuredAgentLaunchSources = {
     record: AgentSessionRecord,
     launchDirectory: string,
     /** The launch's agent runs under the terminal daemon, so its tools may reach a daemon front. */
-    relays: boolean,
-    spawnToken?: string
+    relays: boolean
   ) => Promise<SessionMcpTools>
   /** A bot's linked-skills folder and the projects in it, scanned for this launch; absent: none. */
   resolveLinkedSkills?: (record: AgentSessionRecord) => Promise<LinkedSkills>
@@ -202,21 +201,18 @@ async function composedPart<L>(
   sources: StructuredAgentLaunchSources,
   part: StructuredAgentLaunchPartResolver<L>,
   identity: AgentSessionJournalIdentity,
-  permissionMode: AgentChatPermissionChoice | undefined,
-  /** The launch attempt, whose front pin is its own; absent for a read of the launch (a
-   *  conversation copy): no front, and the chat's own launch's pin stays. */
-  spawnToken: string | undefined,
+  permissionMode?: AgentChatPermissionChoice,
+  /** A read of the launch (a conversation copy): no front, and the chat's own launch's pin stays. */
+  read = false,
   /** A launch that starts a child; it alone gets code mode, which it marks here once opened. */
   starts?: { codemode: boolean; launchId: string }
 ): Promise<StructuredAgentLaunchPart<L> & { cwd: string }> {
-  const read = spawnToken === undefined
   const record = admittedRecord(definition, sources.store, identity.sessionId)
   const launchEnv = once(() => sources.resolveAgentLaunchEnv?.(definition.agent) ?? {})
   const launchDirectory = once(() => resolveAgentSessionLaunchDirectory(sources, record))
   // The launch after one refused its daemon front gets its tools at the app's own address.
   const mayFront = !read && !takeProviderRelayFrontRefused(record.sessionId)
-  const pin = (front: string | null) =>
-    !read && pinProviderRelayFront({ chatKey: record.sessionId, spawnToken }, front)
+  const pin = (front: string | null) => !read && pinProviderRelayFront(record.sessionId, front)
   const readEnvironments = () => ({
     base: once(sources.resolveBaseEnvironment),
     agent: once(() => sources.resolveAgentEnvironment(definition.agent))
@@ -254,18 +250,15 @@ async function composedPart<L>(
     })(),
     // A read-only session gets none: Look around keeps every tool off.
     toolServers: once(async (relays: boolean = false) => {
-      if (readOnly) {
-        return SessionMcpTools.none
-      }
-      const cwd = await launchDirectory()
-      const tools = await launchToolServers(sources, record, cwd, {
-        agent: definition.agent,
-        env: () => environments.agent(),
-        permissionMode,
-        starts,
-        relays: relays && mayFront,
-        spawnToken
-      })
+      const tools = readOnly
+        ? SessionMcpTools.none
+        : await launchToolServers(sources, record, await launchDirectory(), {
+            agent: definition.agent,
+            env: () => environments.agent(),
+            permissionMode,
+            starts,
+            relays: relays && mayFront
+          })
       // An agent given a daemon start's tool front may only run under that start.
       pin(tools.front)
       return tools
@@ -312,7 +305,7 @@ export function composeStructuredLaunch<L>(
     const starts = { codemode: false, launchId: attemptId ?? randomUUID() }
     try {
       const { launch, cwd, env, inheritedEnvToDelete, cliRuntimeCommand, commandEnv } =
-        await composedPart(definition, sources, part, identity, permissionMode, spawnToken, starts)
+        await composedPart(definition, sources, part, identity, permissionMode, false, starts)
       admittedRecord(definition, sources.store, identity.sessionId)
       const child = sealStructuredSessionChild({
         sessionId: identity.sessionId,
@@ -348,7 +341,7 @@ export function composeStructuredLaunchRead<L>(
       part,
       identity,
       undefined,
-      undefined
+      true
     )
     admittedRecord(definition, sources.store, identity.sessionId)
     return { ...launch, cwd, env, envToDelete: [...inheritedEnvToDelete] }

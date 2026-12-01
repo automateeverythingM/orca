@@ -104,7 +104,7 @@ export function useNativeChatSurface({
   const appearance = useNativeChatStoreAppearanceStyle()
   useNativeChatFontSize(conversationShown && active, rootRef)
   const find = useNativeChatFind(active, rootRef, composerRef, transcriptRef)
-  const { onLinkClick, linkActionRequest, requestLinkActions, closeLinkActions } =
+  const { onLinkClick, openFile, linkActionRequest, requestLinkActions, closeLinkActions } =
     useNativeChatLinkActions(fileLinkContext, rootRef, { sessionId, isVisible })
   const commandEnvironmentId = fileLinkContext?.runtimeEnvironmentId
   const commandWorktreeId = fileLinkContext?.worktreeId ?? null
@@ -219,7 +219,7 @@ export function useNativeChatSurface({
     find,
     onLinkClick,
     codeRunner,
-
+    openFile,
     requestLinkActions,
     linkActionRequest,
     closeLinkActions,
