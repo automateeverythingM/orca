@@ -4,6 +4,7 @@ import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-co
 import type { StructuredAgentSessionRuntimeDeps } from '../installation/structured-agent-session-runtime-contract'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { nativeChatShowsPromptSuggestions } from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
+import { sharedCodexServersEnabled } from '../../../codex/app-server/shared-servers/codex-shared-server-rollout'
 
 /** Per-agent chat gates read from this host's current settings. */
 export function structuredAgentSettingGates(
@@ -25,8 +26,7 @@ export function structuredAgentSettingGates(
     nativeChatPromptSuggestions: () => nativeChatShowsPromptSuggestions(getSettings()),
     // Offered for this computer's chats only: a remote or WSL server runs plain Node, not Electron.
     sharedCodexServers: () =>
-      process.versions.electron !== undefined &&
-      getSettings().experimentalSharedCodexServers === true,
+      process.versions.electron !== undefined && sharedCodexServersEnabled(getSettings()),
     // Same: the run_js worker and its WASM ship only with the desktop app, not with orcad.
     codemodeEnabled: () =>
       process.versions.electron !== undefined && getSettings().codemodeEnabled === true,

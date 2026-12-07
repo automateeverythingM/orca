@@ -134,6 +134,7 @@ export function codemodeLearnProposalMethods(deps: CodemodeLearnProposalMethodDe
     defineMethod({
       name: 'codemode.learn.propose',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLearnPropose,
       handler: async (params, ctx): Promise<CodemodeLearnProposeResult> => {
         const service = await open(ctx)
@@ -182,6 +183,7 @@ export function codemodeLearnProposalMethods(deps: CodemodeLearnProposalMethodDe
     defineMethod({
       name: 'codemode.learn.proposals',
       permission: 'workspace',
+      share: 'not-shared',
       params: null,
       handler: async (_params, ctx): Promise<CodemodeLearnProposalsView> => {
         const service = await open(ctx)
@@ -204,6 +206,7 @@ export function codemodeLearnProposalMethods(deps: CodemodeLearnProposalMethodDe
     defineMethod({
       name: 'codemode.learn.dismissProposal',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLearnProposalId,
       handler: async (params, ctx): Promise<Record<string, never>> => {
         const store = (await openEnabled(ctx)).learnStore()
@@ -226,6 +229,7 @@ export function codemodeLearnProposalMethods(deps: CodemodeLearnProposalMethodDe
     defineMethod({
       name: 'codemode.learn.saveProposal',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLearnSaveProposal,
       handler: async (params, ctx): Promise<{ name: string; scope: CodemodeLibScope }> => {
         const service = await openEnabled(ctx)

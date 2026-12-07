@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import {
   _resetSecretStoreForTests,
   setSecretStore
@@ -80,6 +81,7 @@ describe('Orca signing in to a bot’s app', () => {
       client_name: 'Orca',
       redirect_uris: [REDIRECT],
       grant_types: ['authorization_code', 'refresh_token'],
+      scope: 'read offline_access',
       token_endpoint_auth_method: 'none'
     })
     const url = new URL(attempt.authorizationUrl)
@@ -102,6 +104,50 @@ describe('Orca signing in to a bot’s app', () => {
     expect(await botToolAccessToken(key)).toEqual({ token: 'access-1', grant: 1 })
     // The sealed file never holds a token in the clear.
     expect(readFileSync(botToolCredentialsPath(key.folder), 'utf8')).not.toContain('"access-1"')
+  })
+
+  it('registers the scope it asks for at a server that binds a client to its scopes', async () => {
+    app.bindScopes = true
+    await signIn()
+    expect(app.registeredScope).toBe('read offline_access')
+    expect(botToolSignInState(key)).toEqual({ state: 'signed-in', limited: false })
+    expect(stored()?.record.client).toMatchObject({ scope: 'read offline_access' })
+
+    await signIn()
+    expect(app.hitsTo('/register')).toHaveLength(1)
+  })
+
+  it('registers anew when the stored registration lacks a scope now wanted', async () => {
+    app.bindScopes = true
+    app.metadata.scopes_supported = ['read']
+    await signIn()
+    expect(app.registeredScope).toBe('read')
+
+    app.metadata.scopes_supported = ['read', 'offline_access']
+    await signIn()
+    expect(app.hitsTo('/register')).toHaveLength(2)
+    expect(app.registeredScope).toBe('read offline_access')
+  })
+
+  it('signs in as before at a server that ignores or refuses a scope at registration', async () => {
+    app.registrationScope = 'ignore'
+    const ignored = await beginBotToolSignIn(key, { redirectUri: REDIRECT })
+    expect(new URL(ignored.authorizationUrl).searchParams.get('scope')).toBe('read offline_access')
+    await ignored.complete({ code: app.grantCode(ignored.authorizationUrl), iss: app.base })
+    expect(botToolSignInState(key)).toEqual({ state: 'signed-in', limited: false })
+
+    const refusing = { folder: tempDir('bot-home-'), credentialId: 'cred-0004' }
+    await createBotToolSignIn(refusing, app.url)
+    app.registrationScope = 'refuse'
+    const refused = await beginBotToolSignIn(refusing, { redirectUri: REDIRECT })
+    expect(app.hitsTo('/register').map((hit) => registration(hit.body).scope)).toEqual([
+      'read offline_access',
+      'read offline_access',
+      undefined
+    ])
+    expect(new URL(refused.authorizationUrl).searchParams.get('scope')).toBe('read offline_access')
+    await refused.complete({ code: app.grantCode(refused.authorizationUrl), iss: app.base })
+    expect(botToolSignInState(refusing)).toEqual({ state: 'signed-in', limited: false })
   })
 
   it('refuses a return from another issuer, a second use and an expired attempt', async () => {
@@ -454,6 +500,16 @@ describe('the fetch every sign-in request goes through', () => {
     expect(await (await secure('https://auth.example/token')).text()).toBe('{}')
   })
 
+  it('keeps endpoint checks for a public app that also lists a private address', async () => {
+    const fetch = async () => new Response('{}')
+    const mixed = async (host: string) =>
+      host === 'app.example' ? ['93.184.216.34', '::1'] : await lookup(host)
+    const secure = secureOAuthFetch({ resource: 'https://app.example/mcp', lookup: mixed, fetch })
+    await expect(secure('https://internal.example/token')).rejects.toMatchObject({
+      code: 'private-endpoint'
+    })
+  })
+
   it('refuses to carry a body to another origin, and too many redirects', async () => {
     const fetch = async (url: string | URL) =>
       new Response(null, {
@@ -511,6 +567,13 @@ function form(body: Hit['body']): URLSearchParams {
     throw new Error('expected a form body')
   }
   return body
+}
+
+function registration(body: Hit['body']): Record<string, unknown> & { scope?: string } {
+  if (!body || body instanceof URLSearchParams) {
+    throw new Error('expected a JSON body')
+  }
+  return z.looseObject({ scope: z.string().optional() }).parse(body)
 }
 
 function revoked(): string[] {

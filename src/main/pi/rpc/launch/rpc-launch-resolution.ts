@@ -17,23 +17,11 @@ import {
   type AgentCliVersionReader
 } from '../../../agent-launch/preflight/agent-cli-version-probe'
 import { AgentCliInstallationError } from '../../../native-chat/agent-launch/agent-cli-installation-error'
-import {
-  resolveAgainAfterRefreshOnMissingProgram,
-  assertStructuredAgentResolutionCurrent,
-  type StructuredAgentResolutionOperation,
-  resolveStructuredAgentCommand,
-  type StructuredAgentCommand,
-  type StructuredAgentCommandSettings
-} from '../../../native-chat/agent-launch/structured-agent-command-resolution'
+import * as commandResolution from '../../../native-chat/agent-launch/structured-agent-command-resolution'
 import type { StructuredAgentLaunchPartResolver } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import { isWindowsProcessStartTimeAvailable } from '../../../windows/windows-process-table'
 import { sessionIdFromFileName } from '../../../ai-vault/parsing/session-scanner-accumulator'
-import {
-  withPiVisualsEnv,
-  piToolLimit,
-  withoutPiCallerEnv,
-  type PiRpcLaunchOptions
-} from './rpc-launch'
+import * as piLaunch from './rpc-launch'
 import {
   ensurePiBackgroundWorkBridge,
   type PiBackgroundWorkLaunch
@@ -44,14 +32,10 @@ import { linkedSkillsSection } from '../../../native-chat/native-chat-skill-root
 import { writeAcpInstructionsFile } from '../../../acp/launch/acp-instructions'
 import { deliverHostMcpServersBesideConfig } from '../../../mcp-servers/session-host-mcp-delivery'
 import { withSessionMcpToolsEnv } from '../../../mcp-servers/session-mcp-tools'
-import {
-  PI_BOT_TOOLS_EXTENSION_FILE,
-  PI_BOT_TOOLS_EXTENSION_SOURCE,
-  piBotToolsConfig
-} from '../../../bots/bot-tools-pi'
+import * as botToolsPi from '../../../bots/bot-tools-pi'
 import { writePiExtensionFile } from './pi-extension-file'
 
-export type PiRpcResolvedLaunch = PiRpcLaunchOptions & {
+export type PiRpcResolvedLaunch = piLaunch.PiRpcLaunchOptions & {
   previous: AgentSessionProviderHandleLink | null
   replacement?: 'unsaved' | 'restore-failed'
   /** Conversation files, newest first; empty for a new conversation. */
@@ -77,11 +61,11 @@ const PI_SHRINKS_EVERY_IMAGE_VERSION = '1.5.1'
 
 export function resolvePiRpcCommand(
   env: Readonly<Record<string, string>>,
-  commandSettings: StructuredAgentCommandSettings = {},
+  commandSettings: commandResolution.StructuredAgentCommandSettings = {},
   resolve?: typeof resolveCliCommand
-): StructuredAgentCommand {
+): commandResolution.StructuredAgentCommand {
   const homePath = env.HOME ?? env.USERPROFILE
-  return resolveStructuredAgentCommand(
+  return commandResolution.resolveStructuredAgentCommand(
     'pi',
     commandSettings,
     { pathEnv: env.PATH ?? env.Path ?? null, ...(homePath ? { homePath } : {}) },
@@ -91,7 +75,7 @@ export function resolvePiRpcCommand(
 
 export function checkPiRpcVersion(
   launch: {
-    operation?: StructuredAgentResolutionOperation
+    operation?: commandResolution.StructuredAgentResolutionOperation
     command: string
     prefixArgs?: readonly string[]
     cwd: string
@@ -114,16 +98,16 @@ export function checkPiRpcVersion(
 
 /** Resolve chat/catalog launches identically; refresh the environment once if Pi is missing. */
 export function resolvePiRpcInvocation(deps: {
-  operation?: StructuredAgentResolutionOperation
+  operation?: commandResolution.StructuredAgentResolutionOperation
   accountDir: string
   resolveEnvironment: () => Promise<NodeJS.ProcessEnv>
-  commandSettings?: StructuredAgentCommandSettings
+  commandSettings?: commandResolution.StructuredAgentCommandSettings
   resolveCommand?: typeof resolveCliCommand
   refreshEnvironmentAfterMiss?: (askedAt: number) => Promise<void>
   /** Base for relative PATH entries; defaults to Orca's working directory. */
   resolveWorkingDirectory?: () => Promise<string> | string
-}): Promise<StructuredAgentCommand & { env: Record<string, string> }> {
-  return resolveAgainAfterRefreshOnMissingProgram(
+}): Promise<commandResolution.StructuredAgentCommand & { env: Record<string, string> }> {
+  return commandResolution.resolveAgainAfterRefreshOnMissingProgram(
     async () => {
       const env: Record<string, string> = {}
       for (const [key, value] of Object.entries(await deps.resolveEnvironment())) {
@@ -131,7 +115,7 @@ export function resolvePiRpcInvocation(deps: {
           env[key] = value
         }
       }
-      assertStructuredAgentResolutionCurrent(deps.operation)
+      commandResolution.assertStructuredAgentResolutionCurrent(deps.operation)
       env.PI_CODING_AGENT_DIR = deps.accountDir
       return { env, ...resolvePiRpcCommand(env, deps.commandSettings, deps.resolveCommand) }
     },
@@ -199,24 +183,33 @@ export function piRpcLaunchPart(
     if (launchVersion.status === 'tooOld') {
       throw AgentCliInstallationError.tooOld('pi', launchVersion)
     }
-    const visuals = await basis.visuals()
-    const compressionSkill = await basis.compressionSkill()
-    const linked = await basis.linkedSkills()
-    // Only a folder with skills; Pi loads every SKILL.md under it, links included.
+    const [visuals, compressionSkill, linked, ownSkills] = await Promise.all([
+      basis.visuals(),
+      basis.compressionSkill?.() ?? null,
+      basis.linkedSkills(),
+      basis.ownSkills()
+    ])
     const linkedRoot = linked.projects.length > 0 ? linked.root : null
-    const skillDirs = [visuals?.skill, compressionSkill, linkedRoot].flatMap((root) =>
+    // A bot's own skills too: Pi skips its home's .agents/skills links until the user trusts the
+    // folder, and drops a skill it reaches both ways because both resolve to the same file.
+    const bundledSkillDirs = [visuals?.skill, compressionSkill].flatMap((root) =>
       root ? [root.skillsRoot] : []
     )
+    const skillDirs = [
+      ...bundledSkillDirs,
+      ...ownSkills,
+      ...(linkedRoot ? [linkedRoot.skillsRoot] : [])
+    ]
     const instructions = await basis.instructions(
       linkedSkillsSection(linked.projects, linkedRoot ? [] : linked.projects)
     )
     const instructionsFile = instructions
       ? await writeAcpInstructionsFile(deps.dataDirectory, identity.sessionId, instructions)
       : undefined
-    const tools = piToolLimit(basis.readOnly, launchVersion)
+    const tools = piLaunch.piToolLimit(basis.readOnly, launchVersion)
     // Pi registers each server beside its own; a host-list server named like one of them stays out.
     const botTools = await deliverHostMcpServersBesideConfig(basis, 'pi', { env, cwd })
-    const botServers = piBotToolsConfig(botTools)
+    const botServers = botToolsPi.piBotToolsConfig(botTools)
     // Chat loads extensions from its agent dir, so subagent rows need the current status extension there.
     if (deps.managedExtensionsEnabled?.()) {
       piTitlebarExtensionService.installManagedExtensions(accountHome.path, 'pi')
@@ -252,8 +245,8 @@ export function piRpcLaunchPart(
               botTools: {
                 extension: await writePiExtensionFile(
                   deps.dataDirectory,
-                  PI_BOT_TOOLS_EXTENSION_FILE,
-                  PI_BOT_TOOLS_EXTENSION_SOURCE
+                  botToolsPi.PI_BOT_TOOLS_EXTENSION_FILE,
+                  botToolsPi.PI_BOT_TOOLS_EXTENSION_SOURCE
                 ),
                 servers: botServers
               }
@@ -264,7 +257,10 @@ export function piRpcLaunchPart(
           ? { shrinksImages: true as const }
           : {})
       },
-      ...withPiVisualsEnv(withSessionMcpToolsEnv(withoutPiCallerEnv(env), botTools), visuals)
+      ...piLaunch.withPiVisualsEnv(
+        withSessionMcpToolsEnv(piLaunch.withoutPiCallerEnv(env), botTools),
+        visuals
+      )
     }
   }
 }

@@ -60,7 +60,10 @@ const basis = { instructions: async () => null, readOnly: null }
 describe('code mode in a structured launch', () => {
   it('gives Claude orca and each connector, naming the token variable, with the token in its env', async () => {
     const tools = await toolsFor('claude')
-    const options = await claudeBotSessionOptions(basis, [], tools, { mcpConfig: false })
+    const options = await claudeBotSessionOptions(basis, [], tools, {
+      refused: { mcpConfig: false, envToDelete: [] },
+      mcpServersDelivery: 'argv'
+    })
     expect(options.mcpServers).toEqual({
       orca: { type: 'http', url: URL, headers: { authorization: REFERENCED } },
       fake: { type: 'http', url: FAKE_URL, headers: { authorization: REFERENCED } }
@@ -72,7 +75,10 @@ describe('code mode in a structured launch', () => {
 
   it("starts Claude without code mode, and without the bot's tools-off note, when managed settings refuse MCP config", async () => {
     const tools = await toolsFor('claude')
-    const options = await claudeBotSessionOptions(basis, [], tools, { mcpConfig: true })
+    const options = await claudeBotSessionOptions(basis, [], tools, {
+      refused: { mcpConfig: true, envToDelete: [] },
+      mcpServersDelivery: 'argv'
+    })
     expect(options.mcpServers).toBeUndefined()
     expect(options.systemPrompt).toBeUndefined()
   })
@@ -113,7 +119,12 @@ describe('code mode in a structured launch', () => {
     expect(tools.servers).toEqual([])
     expect(piBotToolsConfig(tools)).toBeNull()
     expect(codexBotToolsThreadConfig(tools, new Set())).toEqual({})
-    expect(await claudeBotSessionOptions(basis, [], tools, { mcpConfig: false })).toEqual({})
+    expect(
+      await claudeBotSessionOptions(basis, [], tools, {
+        refused: { mcpConfig: false, envToDelete: [] },
+        mcpServersDelivery: 'argv'
+      })
+    ).toEqual({})
   })
 
   it('replaces a bot server named like a connector with the connector', async () => {
@@ -129,7 +140,10 @@ describe('code mode in a structured launch', () => {
       }
     )
     const tools = await toolsFor('claude', base)
-    const options = await claudeBotSessionOptions(basis, [], tools, { mcpConfig: false })
+    const options = await claudeBotSessionOptions(basis, [], tools, {
+      refused: { mcpConfig: false, envToDelete: [] },
+      mcpServersDelivery: 'argv'
+    })
     expect(options.mcpServers).toEqual({
       keep: { type: 'stdio', command: 'bot-keep', args: [] },
       orca: { type: 'http', url: URL, headers: { authorization: REFERENCED } },
@@ -148,7 +162,7 @@ describe('code mode in a structured launch', () => {
     const tools = await toolsFor('gemini')
     const launch = {
       mcpServers: acpBotMcpServers(tools),
-      orcaMcpServerNames: tools.orcaServerNames
+      codemodeMcpServerNames: tools.orcaServerNames
     }
     const withoutHttp = acpSessionMcpServers(launch, { agentCapabilities: {} })
     const withHttp = acpSessionMcpServers(launch, {
@@ -177,7 +191,7 @@ describe('code mode in a structured launch', () => {
         { name: 'own', command: 'own-server', args: [], env: [] },
         ...acpBotMcpServers(tools)
       ],
-      orcaMcpServerNames: tools.orcaServerNames
+      codemodeMcpServerNames: tools.orcaServerNames
     }
     let asked = 0
     const bridged = acpSessionMcpServers(launch, { agentCapabilities: {} }, () => {

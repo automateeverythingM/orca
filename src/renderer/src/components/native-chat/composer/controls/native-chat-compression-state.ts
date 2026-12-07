@@ -1,5 +1,13 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import type { NativeChatCompressionMode } from '../../../../../../shared/native-chat/input/composer/native-chat-compression'
+import type { AgentSessionSlashCommand } from '../../../../../../shared/agent-session/agent-session-wire'
+import type { AgentJournalSkillRef } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
+import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
+import { nativeChatSessionSkills } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
+import {
+  applyNativeChatCompressionToSend,
+  isCompressionResetCommand,
+  type NativeChatCompressionMode
+} from '../../../../../../shared/native-chat/input/composer/native-chat-compression'
 
 type CompressionEntry = {
   selected: NativeChatCompressionMode
@@ -43,6 +51,39 @@ export function markNativeChatCompressionApplied(
 
 export function resetNativeChatCompressionApplied(scopeKey: string): void {
   writeEntry(scopeKey, { ...readNativeChatCompression(scopeKey), applied: 'off' })
+}
+
+export function prepareNativeChatCompressedSend(input: {
+  scopeKey: string
+  text: string
+  hasAttachments: boolean
+  isCommand: boolean
+  agent: AgentType
+  sessionCommands?: readonly AgentSessionSlashCommand[]
+  existingSkills?: readonly AgentJournalSkillRef[]
+}): { text: string; skills: readonly AgentJournalSkillRef[]; commit: () => void } {
+  const current = readNativeChatCompression(input.scopeKey)
+  const compressed = applyNativeChatCompressionToSend({
+    mode: current.selected,
+    appliedMode: current.applied,
+    text: input.text,
+    hasAttachments: input.hasAttachments,
+    isCommand: input.isCommand,
+    agent: input.agent,
+    sessionSkills: nativeChatSessionSkills(input.agent, input.sessionCommands),
+    existingSkills: input.existingSkills
+  })
+  return {
+    text: compressed.text,
+    skills: compressed.skills,
+    commit: () => {
+      if (input.isCommand && isCompressionResetCommand(input.text, input.agent)) {
+        resetNativeChatCompressionApplied(input.scopeKey)
+      } else if (!input.isCommand && compressed.nextAppliedMode !== current.applied) {
+        markNativeChatCompressionApplied(input.scopeKey, compressed.nextAppliedMode)
+      }
+    }
+  }
 }
 
 function subscribeScope(scopeKey: string, listener: () => void): () => void {

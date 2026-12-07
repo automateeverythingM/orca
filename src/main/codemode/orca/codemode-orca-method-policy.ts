@@ -55,6 +55,7 @@ const CLIENT_PROTOCOL_LAST_SEGMENT =
 export const CODEMODE_ORCA_CLIENT_PROTOCOL_METHODS: ReadonlySet<string> = new Set([
   'host.declareClient',
   'runtime.clientCapabilities.update',
+  'runtime.clientEvents.claimLegacyJournalRetirement',
   'notifications.reportDesktopPresence',
   'notifications.pushCoverage',
   'terminal.ackOutput',

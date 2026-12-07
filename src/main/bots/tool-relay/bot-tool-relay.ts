@@ -7,7 +7,6 @@ import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { COMPOSIO_HEADER_SOURCE } from '../../../shared/composio/composio-apps'
 import { readComposioKey } from '../../composio/composio-key-store'
 import * as sharedProcesses from '../../mcp-servers/shared-process/shared-mcp-processes'
-import { getMainHttpClient } from '../../network/http-client'
 import { onBotToolCredentialEnded, type BotToolCredentialEnded } from '../bot-tool-credential-ended'
 import * as credentials from '../tool-oauth/bot-tool-credential-source'
 import { RelayAdmission, type RelayCall } from './bot-tool-relay-admission'
@@ -25,6 +24,7 @@ import {
 } from './bot-tool-relay-routes'
 import { RelaySessions, SESSION_ENDED, sessionScope } from './bot-tool-relay-sessions'
 import * as answers from './bot-tool-relay-sign-in-answer'
+import { streamRelayUpstreamResponse } from './bot-tool-relay-tools-list-response'
 import * as upstreamClient from './bot-tool-relay-upstream'
 
 const MAX_TRACKED_PROBLEMS = 1_000
@@ -224,7 +224,8 @@ export class BotToolRelay {
         req,
         res,
         body,
-        signal: abort.signal
+        signal: abort.signal,
+        normalizeArrayItems: target.normalizeArrayItems === true
       })
     } catch (error) {
       this.fail(res, call?.abort.signal, error, label)
@@ -263,9 +264,10 @@ export class BotToolRelay {
   private async forward(
     req: IncomingMessage,
     res: ServerResponse,
-    { callerKey, scope: folderScope, folder, entry: credentialId, route }: RelayTarget,
+    target: RelayTarget,
     signal: AbortSignal
   ): Promise<void> {
+    const { callerKey, scope: folderScope, folder, entry: credentialId, route } = target
     const body = req.method === 'POST' ? await readBody(req) : undefined
     const key = credentialKey(folder, credentialId)
     const scope = sessionScope(key, callerKey)
@@ -274,13 +276,13 @@ export class BotToolRelay {
     let answer = await this.ask(source, request)
     let upstream: Response
     for (let tries = 1; ; tries += 1) {
-      if (answer.kind === 'sign-in-needed') {
-        return answers.answerSignInNeeded(req, res, body, route?.signInNeeded?.(credentialId))
-      }
-      if (answer.kind === 'unavailable') {
-        return answers.answerUnavailable(req, res, body)
-      }
-      if (answer.kind === 'missing' || answer.kind === 'unreadable' || answer.kind === 'lost') {
+      if (answer.kind !== 'ready') {
+        if (answer.kind === 'sign-in-needed') {
+          return answers.answerSignInNeeded(req, res, body, route?.signInNeeded?.(credentialId))
+        }
+        if (answer.kind === 'unavailable') {
+          return answers.answerUnavailable(req, res, body)
+        }
         if (route) {
           throw new RelayRefusal(404, route.missing ?? 'This bot has no such tool.')
         }
@@ -301,8 +303,28 @@ export class BotToolRelay {
       }
       answer = await this.ask(source, { ...request, rejected: answer.bearer })
     }
-    const label = `${callerKey} ${credentialId} ${req.method}`
-    await this.relayResponse(req, res, { key, scope }, label, answer, upstream, signal)
+    if (upstream.status >= 300 && upstream.status < 400) {
+      await upstream.body?.cancel()
+      throw new RelayRefusal(
+        502,
+        'The tool’s server redirected; Orca won’t send its saved values elsewhere.'
+      )
+    }
+    if (upstream.status === 401 || upstream.status === 403) {
+      this.problems.set(key, upstreamClient.refusalProblem(upstream, answer))
+      console.warn(`[bot-tool-relay] ${callerKey} ${credentialId} ${req.method} ${upstream.status}`)
+    } else if (upstream.ok) {
+      this.problems.delete(key)
+    }
+    this.sessions.record(req, scope, answer, upstream)
+    await streamRelayUpstreamResponse(
+      req,
+      res,
+      upstream,
+      body,
+      target.normalizeArrayItems === true,
+      signal
+    )
   }
 
   /** The source's answer; a failed source is unavailable, and an aborted wait throws as cut. */
@@ -314,37 +336,11 @@ export class BotToolRelay {
     request.signal.throwIfAborted()
     return answer
   }
-
-  private async relayResponse(
-    req: IncomingMessage,
-    res: ServerResponse,
-    { key, scope }: { key: string; scope: string },
-    label: string,
-    answer: upstreamClient.ReadyAnswer,
-    upstream: Response,
-    signal: AbortSignal
-  ): Promise<void> {
-    if (upstream.status >= 300 && upstream.status < 400) {
-      await upstream.body?.cancel()
-      throw new RelayRefusal(
-        502,
-        'The tool’s server redirected; Orca won’t send its saved values elsewhere.'
-      )
-    }
-    if (upstream.status === 401 || upstream.status === 403) {
-      this.problems.set(key, upstreamClient.refusalProblem(upstream, answer))
-      console.warn(`[bot-tool-relay] ${label} ${upstream.status}`)
-    } else if (upstream.ok) {
-      this.problems.delete(key)
-    }
-    this.sessions.record(req, scope, answer, upstream)
-    await upstreamClient.streamUpstreamResponse(res, upstream, signal)
-  }
 }
 
-/** The relay for this process; upstream calls follow Orca's proxy settings. */
+/** The relay for this process. */
 export const botToolRelay = new BotToolRelay(
-  (url, init) => getMainHttpClient().fetch(url, init),
+  upstreamClient.fetchRelayUpstream,
   credentials.botToolCredentialSource({
     [COMPOSIO_HEADER_SOURCE]: composioHeaderSource(readComposioKey)
   }),

@@ -105,6 +105,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.list',
       permission: 'workspace',
+      share: 'not-shared',
       params: null,
       handler: async (_params, ctx): Promise<{ connectors: CodemodeConnectorView[] }> => {
         const { wiring } = await open(ctx)
@@ -114,6 +115,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.add',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorAdd,
       handler: async (params, ctx): Promise<{ connector: CodemodeConnectorView }> => {
         const { wiring } = await open(ctx)
@@ -127,6 +129,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.update',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorUpdate,
       handler: async (params, ctx): Promise<{ connector: CodemodeConnectorView }> => {
         const { wiring } = await open(ctx)
@@ -141,6 +144,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.remove',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorTarget,
       handler: async (params, ctx): Promise<{ removed: string }> => {
         const { wiring } = await open(ctx)
@@ -151,6 +155,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.setToken',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorSetToken,
       handler: async (params, ctx): Promise<{ connector: CodemodeConnectorView }> => {
         const { wiring } = await open(ctx)
@@ -161,6 +166,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.signIn.start',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorTarget,
       handler: async (params, ctx) => {
         const { wiring } = await open(ctx)
@@ -172,6 +178,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
       // Read from memory, so the settings page can ask often while the browser is open.
       name: 'codemode.connectors.signIn.status',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorTarget,
       handler: async (params, ctx) => {
         const { wiring } = await open(ctx)
@@ -182,6 +189,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.signIn.cancel',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorSignInCancel,
       handler: async (params, ctx): Promise<{ cancelled: true }> => {
         const { wiring } = await open(ctx)
@@ -193,6 +201,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.registry.search',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeConnectorRegistrySearch,
       handler: async (params, ctx): Promise<RegistryPage> => {
         requireDesktop()
@@ -205,6 +214,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.session.list',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeSessionConnectors,
       handler: async (params, ctx): Promise<{ connectors: CodemodeSessionConnectorView[] }> => {
         const opened = await open(ctx)
@@ -215,6 +225,7 @@ export function codemodeConnectorMethods(deps: CodemodeConnectorMethodDeps) {
     defineMethod({
       name: 'codemode.connectors.session.toggle',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeSessionConnectorToggle,
       handler: async (params, ctx): Promise<{ connector: CodemodeSessionConnectorView }> => {
         const opened = await open(ctx)

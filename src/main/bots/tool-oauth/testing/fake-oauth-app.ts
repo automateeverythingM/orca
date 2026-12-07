@@ -30,6 +30,11 @@ export class FakeOAuthApp {
   accessTokens = new Set<string>()
   refreshTokens = new Set<string>()
   revokedRefreshTokens = new Set<string>()
+  /** How `/register` treats a requested scope: kept, dropped from the answer, or refused. */
+  registrationScope: 'keep' | 'ignore' | 'refuse' = 'keep'
+  /** Rejects an authorize request for any scope the client wasn't registered with. */
+  bindScopes = false
+  registeredScope = ''
 
   async start(): Promise<void> {
     this.server = createServer((req, res) => void this.handle(req, res))
@@ -57,6 +62,13 @@ export class FakeOAuthApp {
   /** What the user's browser does after approving: the code for this authorization URL. */
   grantCode(authorizationUrl: string): string {
     const url = new URL(authorizationUrl)
+    if (this.bindScopes) {
+      const registered = new Set(this.registeredScope.split(' ').filter(Boolean))
+      const asked = (url.searchParams.get('scope') ?? '').split(' ').filter(Boolean)
+      if (!asked.every((scope) => registered.has(scope))) {
+        throw new Error('invalid_scope')
+      }
+    }
     const code = `code-${this.challenges.size + 1}`
     this.challenges.set(code, url.searchParams.get('code_challenge') ?? '')
     return code
@@ -116,7 +128,19 @@ export class FakeOAuthApp {
     } else if (path === '/.well-known/oauth-authorization-server') {
       json(200, this.metadata)
     } else if (path === '/register') {
-      json(201, { ...body, client_id: 'orca-client' })
+      const record = body && !(body instanceof URLSearchParams) ? body : {}
+      const { scope, ...rest } = record
+      const scopeString = typeof scope === 'string' ? scope : ''
+      if (scopeString && this.registrationScope === 'refuse') {
+        json(400, { error: 'invalid_client_metadata' })
+        return
+      }
+      this.registeredScope = (this.registrationScope === 'keep' && scopeString) || ''
+      json(201, {
+        ...rest,
+        ...(this.registrationScope === 'keep' && scopeString ? { scope: scopeString } : {}),
+        client_id: 'orca-client'
+      })
     } else if (path === '/authorize') {
       const url = new URL(req.url ?? '', this.base)
       const redirect = new URL(url.searchParams.get('redirect_uri') ?? '')

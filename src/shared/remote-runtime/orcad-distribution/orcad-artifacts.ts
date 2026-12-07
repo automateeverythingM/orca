@@ -16,7 +16,7 @@ export const ORCAD_PROVIDER_EXEC_SLOT_FILE = 'provider-exec/orca-provider-exec'
 
 /** Files every install path must mark executable; SFTP and plain copies drop the mode. */
 export function isOrcadExecutableArtifact(filename: string): boolean {
-  return /(?:^|\/)(?:rg|spawn-helper|orca-provider-exec|journal-file-lock|orca-terminal-host|orca-sidecar)$/.test(
+  return /(?:^|\/)(?:orcad|rg|spawn-helper|orca-provider-exec|journal-file-lock|orca-terminal-host|orca-sidecar)$/.test(
     filename
   )
 }
@@ -167,7 +167,7 @@ export function orcadTemplatePackagedRipgrep(
   if (
     reference !== true ||
     (schemaVersion === 4 && target.startsWith('darwin-')) ||
-    (schemaVersion !== 4 && schemaVersion !== 5)
+    (schemaVersion !== 4 && schemaVersion !== 5 && schemaVersion !== 6)
   ) {
     throw new Error(`Invalid packaged ripgrep reference for ${target}`)
   }
@@ -276,6 +276,9 @@ export const ORCAD_ARTIFACTS: readonly OrcadArtifact[] = [
   { filename: 'bots-db-worker-entry.js' },
   // Codex launch trust grants edit configs and the ownership ledger in this worker thread.
   { filename: 'codex-project-trust-worker-entry.js' },
+  { filename: 'codex-history-disk-usage-worker-entry.js' },
+  { filename: 'codex-account-copies-worker-entry.js' },
+  { filename: 'codex-rollout-history-references-worker-entry.js' },
   // Orchestration read queries (connector worker activity) run in this worker thread, off the event loop.
   { filename: 'orchestration-reader-entry.js' },
   { filename: ORCAD_PORT_SCAN_COMMAND_WORKER_ENTRY },
@@ -290,6 +293,7 @@ export const ORCAD_ARTIFACTS: readonly OrcadArtifact[] = [
   { filename: 'claude-conversation-fork-worker-entry.js' },
   // Stats & Usage scans this host's agent transcripts in a worker thread, off the event loop.
   { filename: 'usage-scan-worker-entry.js' },
+  { filename: 'workspace-space-scan-worker-entry.js' },
   // Dictation loads the recognizer named by orca serve (#31174).
   { filename: 'stt-worker.js' },
   // Reads a Drive PDF's text off the event loop for `orca drive read`.
@@ -326,28 +330,13 @@ const PACKAGED_COMMON_ALLOWED_PREFIXES = [
 
 /** Validates a Resources/-relative path used by schemaVersion 5 `packagedCommonPaths`. */
 export function isSafeOrcadPackagedCommonPath(value: unknown): value is string {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.includes('\\') ||
-    value.includes('\0') ||
-    value.includes(':')
-  ) {
+  if (typeof value !== 'string' || value.length === 0 || /[\\\0:]/.test(value)) {
     return false
   }
   if (!PACKAGED_COMMON_ALLOWED_PREFIXES.some((prefix) => value.startsWith(prefix))) {
     return false
   }
-  return value
-    .split('/')
-    .every(
-      (segment) =>
-        segment !== '' &&
-        segment !== '.' &&
-        segment !== '..' &&
-        !segment.endsWith('.') &&
-        !segment.endsWith(' ')
-    )
+  return value.split('/').every((segment) => segment !== '' && !/^(?:\.\.?|.*[. ])$/.test(segment))
 }
 
 /** Written last by the installer; its absence means a torn install. */

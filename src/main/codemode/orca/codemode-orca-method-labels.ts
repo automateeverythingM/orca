@@ -73,6 +73,7 @@ export const CODEMODE_ORCA_LABEL_OVERRIDES: ReadonlyMap<string, OrcaMethodLabel>
     'terminal.stopExact',
     'workspaceCleanup.runNow',
     'agentSession.rewind',
+    'agentSession.rewindCheckpoint',
     'agentSession.conversationCommand',
     'orchestration.taskCreate',
     // Its `status` can complete a gate-blocked task, which readies and dispatches dependents.
@@ -104,6 +105,7 @@ export const CODEMODE_ORCA_LABEL_OVERRIDES: ReadonlyMap<string, OrcaMethodLabel>
     'worktree.detectedList',
     'worktree.lineageList',
     'git.submoduleStatus',
+    'git.localBaseBranchSyncStatus',
     'git.upstreamStatus',
     'git.branchDiff',
     'git.commitDiff',
@@ -119,6 +121,7 @@ export const CODEMODE_ORCA_LABEL_OVERRIDES: ReadonlyMap<string, OrcaMethodLabel>
     'git.mutationInFlight',
     'git.remoteFileUrl',
     'git.remoteCommitUrl',
+    'github.repoIssueSource',
     'github.repoSlug',
     'github.repoUpstream',
     'github.rateLimit',

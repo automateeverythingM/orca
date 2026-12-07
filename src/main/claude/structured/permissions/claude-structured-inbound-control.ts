@@ -17,6 +17,8 @@ import {
   createClaudeFullAccessPolicy,
   type ClaudeFullAccessPolicy
 } from './claude-full-access-policy'
+import type { ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
+import { claudeReadOnlyAskRefusal } from '../../claude-structured-read-only-options'
 
 export type ClaudeLiveFullAccess = {
   /** The chat's latest pick (from its pick sequencer); Full access watches stdout from here on. */
@@ -39,6 +41,8 @@ export type ClaudePermissionCallbackDeps = {
   fullAccessAt: (requestId: string) => boolean
   /** This process was launched with code mode's `orca` server, whose approvals arrive as forms. */
   codemode?: boolean
+  /** A read-only session has no chat to answer a prompt, so every request is refused at once. */
+  readOnly?: ReadOnlySessionMode | null
 }
 
 /** The launch config name of code mode's server, as Claude reports it on an elicitation. */
@@ -114,13 +118,17 @@ export function buildClaudePermissionCallbacks(deps: ClaudePermissionCallbackDep
 } {
   const canUseTool: CanUseTool = (toolName, input, options) => {
     const fullAccess = deps.fullAccessAt(options.requestId)
+    const echoed = options.toolUseID ? { toolUseID: options.toolUseID } : {}
+    if (deps.readOnly) {
+      return Promise.resolve({
+        behavior: 'deny',
+        message: claudeReadOnlyAskRefusal(deps.readOnly),
+        ...echoed
+      })
+    }
     // Full access approves Claude's own asks too (ask rules, ask-answering hooks, built-in safety checks).
     if (fullAccess && toolName && !needsUserAnswer(toolName, options)) {
-      return Promise.resolve({
-        behavior: 'allow',
-        updatedInput: input,
-        ...(options.toolUseID ? { toolUseID: options.toolUseID } : {})
-      })
+      return Promise.resolve({ behavior: 'allow', updatedInput: input, ...echoed })
     }
     const subject = claudePermissionSubject(toolName, input)
     return awaitClaudePromptAnswer<PermissionResult | null>(
@@ -182,8 +190,8 @@ type ClaudeExitHandler = NonNullable<ClaudeStreamJsonConnectionHandlers['onExit'
 /** One process's permission handlers. Only Orca's Full access launch grants auto-allow; Own settings
  *  never does, whatever Claude reports, and no other process's launch or reports carry over. */
 export function claudeLaunchPermissions(
-  deps: Omit<ClaudePermissionCallbackDeps, 'fullAccessAt' | 'codemode'>,
-  launch: Pick<ClaudeStructuredLaunch, 'options' | 'providerSessionId' | 'codemode'>
+  deps: Omit<ClaudePermissionCallbackDeps, 'fullAccessAt' | 'codemode' | 'readOnly'>,
+  launch: Pick<ClaudeStructuredLaunch, 'options' | 'providerSessionId' | 'codemode' | 'readOnly'>
 ): {
   handlers: Pick<
     ClaudeStreamJsonConnectionHandlers,
@@ -203,6 +211,7 @@ export function claudeLaunchPermissions(
   let live: ClaudeFullAccessPolicy | null = null
   const callbacks = buildClaudePermissionCallbacks({
     ...deps,
+    readOnly: launch.readOnly,
     fullAccessAt: (requestId) => (policy ?? live)?.allows(requestId) ?? false,
     codemode: launch.codemode === true
   })

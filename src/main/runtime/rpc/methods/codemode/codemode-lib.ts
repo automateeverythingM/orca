@@ -140,6 +140,7 @@ export function codemodeLibMethods(deps: CodemodeLibMethodDeps) {
     defineMethod({
       name: 'codemode.lib.list',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLibList,
       handler: async (params, ctx): Promise<CodemodeLibListView> => {
         const lib = await open(ctx, params.projectRoot)
@@ -158,6 +159,7 @@ export function codemodeLibMethods(deps: CodemodeLibMethodDeps) {
     defineMethod({
       name: 'codemode.lib.read',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLibRead,
       handler: async (params, ctx): Promise<{ source: string; sha256: string }> => {
         const lib = await open(ctx, params.projectRoot)
@@ -171,6 +173,7 @@ export function codemodeLibMethods(deps: CodemodeLibMethodDeps) {
     defineMethod({
       name: 'codemode.lib.history',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLibTarget,
       handler: async (params, ctx): Promise<{ versions: CodemodeLibVersion[] }> => {
         const lib = await open(ctx, params.projectRoot)
@@ -180,6 +183,7 @@ export function codemodeLibMethods(deps: CodemodeLibMethodDeps) {
     defineMethod({
       name: 'codemode.lib.delete',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLibTarget,
       handler: async (params, ctx): Promise<Record<string, never>> => {
         const lib = await open(ctx, params.projectRoot)
@@ -192,6 +196,7 @@ export function codemodeLibMethods(deps: CodemodeLibMethodDeps) {
     defineMethod({
       name: 'codemode.lib.move',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLibMove,
       handler: async (params, ctx): Promise<CodemodeLibEntryView> => {
         const lib = await open(ctx, params.projectRoot)
@@ -211,6 +216,7 @@ export function codemodeLibMethods(deps: CodemodeLibMethodDeps) {
       // Why: a function too long for a chat card can only be allowed here, after reading it in View.
       name: 'codemode.lib.trust',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLibTrust,
       handler: async (params, ctx): Promise<Record<string, never>> => {
         const lib = await open(ctx, params.projectRoot)

@@ -11,6 +11,7 @@ import {
   type ClaudeReadOnlyOptions,
   claudeReadOnlyOptions
 } from '../../claude-structured-read-only-options'
+import type { ClaudeLaunchFlags } from './claude-structured-launch-flags'
 
 let codemodeRefusalLogged = false
 
@@ -24,7 +25,7 @@ export async function claudeBotSessionOptions(
   },
   linked: readonly LinkedSkillProject[],
   tools: SessionMcpTools,
-  refused: { mcpConfig: boolean }
+  { refused, mcpServersDelivery }: Pick<ClaudeLaunchFlags, 'refused' | 'mcpServersDelivery'>
 ): Promise<
   Pick<ClaudeAgentSdkOptions, 'systemPrompt' | 'mcpServers' | 'mcpServersDelivery'> &
     ClaudeReadOnlyOptions
@@ -53,9 +54,8 @@ export async function claudeBotSessionOptions(
       ? { systemPrompt: { type: 'preset', preset: 'claude_code', append: instructions } }
       : {}),
     ...(basis.readOnly ? claudeReadOnlyOptions(basis.readOnly) : {}),
-    // The user's own CLI may predate reading MCP servers from initialize, the SDK's planned default.
-    ...(tools.servers.length > 0 && !refused.mcpConfig
-      ? { mcpServers: claudeLaunchServers(tools), mcpServersDelivery: 'argv' as const }
+    ...(tools.servers.length > 0 && !toolsOff
+      ? { mcpServers: claudeLaunchServers(tools), mcpServersDelivery }
       : {})
   }
 }

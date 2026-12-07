@@ -150,6 +150,7 @@ export function codemodeLearnMethods(deps: CodemodeLearnMethodDeps) {
     defineMethod({
       name: 'codemode.learn.status',
       permission: 'workspace',
+      share: 'not-shared',
       params: null,
       handler: async (_params, ctx): Promise<CodemodeLearnStatusView> => {
         const service = await open(ctx)
@@ -164,6 +165,7 @@ export function codemodeLearnMethods(deps: CodemodeLearnMethodDeps) {
     defineMethod({
       name: 'codemode.learn.list',
       permission: 'workspace',
+      share: 'not-shared',
       params: null,
       handler: async (_params, ctx): Promise<CodemodeLearnListView> => {
         const service = await open(ctx)
@@ -179,6 +181,7 @@ export function codemodeLearnMethods(deps: CodemodeLearnMethodDeps) {
     defineMethod({
       name: 'codemode.learn.dismiss',
       permission: 'workspace',
+      share: 'not-shared',
       params: CodemodeLearnDismiss,
       handler: async (params, ctx): Promise<Record<string, never>> => {
         const service = await open(ctx)
@@ -192,6 +195,7 @@ export function codemodeLearnMethods(deps: CodemodeLearnMethodDeps) {
     defineMethod({
       name: 'codemode.learn.clear',
       permission: 'workspace',
+      share: 'not-shared',
       params: null,
       handler: async (_params, ctx): Promise<Record<string, never>> => {
         const service = await open(ctx)

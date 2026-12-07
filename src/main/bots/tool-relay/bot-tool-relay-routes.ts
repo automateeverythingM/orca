@@ -70,6 +70,8 @@ export type RelayTarget = {
   scope?: keyof RelayFolders
   /** A token many sessions share: only this computer's limits bound its calls. */
   shared: boolean
+  /** Antigravity (Gemini) rejects array tool parameters without `items`; relayed servers normalize them. */
+  normalizeArrayItems?: boolean
   /** An added route family (code mode's connectors); absent for bots' and the host list's tools. */
   route?: RelayRoute
 }
@@ -111,7 +113,8 @@ export function grantTarget(
     entry: match.process === undefined ? match.credentialId : `process:${match.process}`,
     ...(match.process === undefined ? {} : { process: match.process }),
     // Every non-bot session shares the host's token, so only this computer's limits bound its calls.
-    shared: grant.owner === MCP_HOST_LIST_RELAY_OWNER
+    shared: grant.owner === MCP_HOST_LIST_RELAY_OWNER,
+    normalizeArrayItems: match.normalizeArrayItems
   }
 }
 

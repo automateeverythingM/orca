@@ -11,6 +11,7 @@ export const STRUCTURED_AGENT_SESSION_CODEMODE_RUN_METHODS = [
   defineStreamingMethod({
     name: CODEMODE_RUNS_SUBSCRIBE_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: SubscribeCodemodeRunsParams,
     handler: async (params, ctx, emit) => {
       await requireInstalledStructuredHost(ctx, params.sessionId)

@@ -118,7 +118,7 @@ type AgentKanbanBoardProps = {
   onBrowserForeground?: () => void
   /** Optional replacement for the default header title (e.g. Agents | Kanban switcher). */
   headerLeading?: React.ReactNode
-  /** In-window settings controls; the pop-out renderer has no store to drive them. */
+  /** Board settings controls; the pop-out's store writes them through settings IPC. */
   headerActions?: React.ReactNode
 }
 

@@ -92,6 +92,9 @@ function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredA
     ),
     ...(deps.openCodexConnection ? { openConnection: deps.openCodexConnection } : {}),
     ...(deps.sharedCodexServers ? { sharedServers: deps.sharedCodexServers } : {}),
+    ...(deps.codexSystemDefaultHomeSelected
+      ? { systemDefaultHomeSelected: deps.codexSystemDefaultHomeSelected }
+      : {}),
     ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
     ...(deps.nativeChatPromptSuggestions
       ? { promptSuggestions: deps.nativeChatPromptSuggestions }
@@ -129,6 +132,7 @@ function createClaudeAdapter(
   const resolveAccountHome = deps.resolveAgentAccountHome
   return createStructuredClaudeRuntimeAdapter({
     store,
+    ...(deps.bindClaudeRateLimits ? { bindAccountRateLimits: deps.bindClaudeRateLimits } : {}),
     namingInputs: claudeNamingInvocation(
       structuredAgentLaunchSources(context),
       () => deps.resolveLaunchArgs('claude'),
@@ -182,6 +186,7 @@ function createAcpAdapter(
     const part = acpStructuredLaunchPart(spec, {
       savedSession,
       ...deps.acpLaunchCommand,
+      resolveLaunchArgs: () => deps.resolveLaunchArgs(spec.agent),
       dataDirectory: deps.stateDirectory,
       logger: deps.logger
     })
@@ -232,7 +237,8 @@ function createAcpAdapter(
       keptWork: async (sessionId) => {
         const work = await context.host()?.currentWork(sessionId)
         // The oldest unanswered send is the prompt the agent owes; later ones are queued behind it.
-        const send = work?.restatedSubmissions()[0]
+        const sends = work?.restatedSubmissions() ?? []
+        const send = sends[0]
         const turn = work?.activeTurn()
         const body = turn?.item.body
         const sentAt =
@@ -240,6 +246,7 @@ function createAcpAdapter(
         return {
           turnId: turn?.turnId ?? null,
           unansweredSendId: send?.clientMessageId ?? null,
+          unansweredSendIds: sends.map((s) => s.clientMessageId),
           sentAt: sentAt ?? null
         }
       },

@@ -26,7 +26,7 @@ export async function resolveAcpBundledSkillInputs(
   const loadsBundled = Boolean(spec.skillRoots || visualsByInstructions(spec))
   const [visuals, compressionSkill, linked] = await Promise.all([
     loadsBundled ? basis.visuals() : null,
-    loadsBundled ? basis.compressionSkill() : null,
+    loadsBundled ? (basis.compressionSkill?.() ?? null) : null,
     basis.linkedSkills()
   ])
   // Only a folder with skills: these agents read it once, so a later link reaches them as a list.

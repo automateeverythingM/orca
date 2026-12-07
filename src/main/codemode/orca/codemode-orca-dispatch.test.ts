@@ -30,6 +30,7 @@ const METHODS: RpcAnyMethodDeclaration[] = [
   defineMethod({
     name: 'worktree.list',
     permission: 'workspace',
+    share: 'not-shared',
     params: z.object({ limit: z.number().optional() }),
     handler: (params, ctx) => ({
       params,
@@ -40,12 +41,14 @@ const METHODS: RpcAnyMethodDeclaration[] = [
   defineMethod({
     name: 'worktree.current',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: (params) => ({ params: params === undefined ? 'none' : params })
   }),
   defineMethod({
     name: 'worktree.rename',
     permission: 'workspace',
+    share: 'not-shared',
     params: z.object({ name: z.string() }),
     handler: (params) => {
       if (params.name === 'taken') {
@@ -57,18 +60,21 @@ const METHODS: RpcAnyMethodDeclaration[] = [
   defineMethod({
     name: 'worktree.remove',
     permission: 'workspace',
+    share: 'not-shared',
     params: z.object({ id: z.string() }),
     handler: (params) => ({ removed: params.id })
   }),
   defineStreamingMethod({
     name: 'terminal.subscribe',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: async (_params, _ctx, emit) => emit('tick')
   }),
   defineMethod({
     name: 'codemode.status',
     permission: 'workspace',
+    share: 'not-shared',
     params: null,
     handler: () => 'internal'
   }),

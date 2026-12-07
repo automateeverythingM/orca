@@ -11,7 +11,11 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 
 export type NativeChatHostCommandTerminal = {
   opening: boolean
-  open: (command: string, env?: Record<string, string>) => Promise<boolean>
+  /** `readEnv` runs once the press is admitted and its host is up. */
+  open: (
+    command: string,
+    readEnv?: () => Promise<Record<string, string> | undefined>
+  ) => Promise<boolean>
 }
 
 /** Opens a visible terminal on the chat's own host running a command; null without a workspace. */
@@ -30,12 +34,16 @@ export function useNativeChatHostCommandTerminal(input: {
   // replaced a released one must not open a second terminal.
   const [opening, setOpening, readOpening] = useNativeChatViewGuard('host-command-terminal', false)
   const open = useCallback(
-    (command: string, env?: Record<string, string>) => {
+    (command: string, readEnv?: () => Promise<Record<string, string> | undefined>) => {
       if (!worktreeId || readOpening()) {
         return Promise.resolve(false)
       }
       setOpening(true)
       return (async () => {
+        if (environmentId && !(await startStoppedWslHostForUserAct(environmentId))) {
+          return false
+        }
+        const env = await readEnv?.()
         const store = useAppStore.getState()
         const resolvedGroupId =
           groupId ??
@@ -45,9 +53,6 @@ export function useNativeChatHostCommandTerminal(input: {
               )?.groupId
             : undefined)
         if (environmentId) {
-          if (!(await startStoppedWslHostForUserAct(environmentId))) {
-            return false
-          }
           const outcome = await createWebRuntimeSessionTerminalOnHost(
             {
               worktreeId,
