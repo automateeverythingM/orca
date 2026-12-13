@@ -70,8 +70,8 @@ export type RelayTarget = {
   scope?: keyof RelayFolders
   /** A token many sessions share: only this computer's limits bound its calls. */
   shared: boolean
-  /** Antigravity (Gemini) rejects array tool parameters without `items`; relayed servers normalize them. */
-  normalizeArrayItems?: boolean
+  /** Antigravity (Gemini) rejects array tool parameters without `items` and Go-incompatible regexes. */
+  normalizeForAntigravity?: boolean
   /** An added route family (code mode's connectors); absent for bots' and the host list's tools. */
   route?: RelayRoute
 }
@@ -114,7 +114,7 @@ export function grantTarget(
     ...(match.process === undefined ? {} : { process: match.process }),
     // Every non-bot session shares the host's token, so only this computer's limits bound its calls.
     shared: grant.owner === MCP_HOST_LIST_RELAY_OWNER,
-    normalizeArrayItems: match.normalizeArrayItems
+    normalizeForAntigravity: match.normalizeForAntigravity
   }
 }
 
@@ -150,7 +150,7 @@ export async function resolveRelayTarget(
   req: IncomingMessage,
   res: ServerResponse,
   port: number
-): Promise<{ method: string; target: RelayTarget }> {
+): Promise<{ method: string; target: RelayTarget } | null> {
   // A browser page can reach loopback too; Orca's agents send no Origin and name this address.
   if (!kept.answers(req, res, port) || req.headers.origin !== undefined) {
     throw new RelayRefusal(403, 'Not allowed.')
@@ -165,8 +165,19 @@ export async function resolveRelayTarget(
   if (!['POST', 'GET', 'DELETE'].includes(method)) {
     throw new RelayRefusal(405, 'Method not allowed.')
   }
-  const target = routed
-    ? routedTarget(routed.route, routed.targetId, req.headers.authorization)
-    : grantTarget(await kept.bearer(req), match!, (owner) => kept.isHostRevoked(owner))
-  return { method, target }
+  if (routed) {
+    return {
+      method,
+      target: routedTarget(routed.route, routed.targetId, req.headers.authorization)
+    }
+  }
+  const grant = await kept.bearer(req)
+  // The agent may hang up while a front is served; returning skips admitting an orphaned call.
+  if (res.closed) {
+    return null
+  }
+  return {
+    method,
+    target: grantTarget(grant, match!, (owner) => kept.isHostRevoked(owner))
+  }
 }

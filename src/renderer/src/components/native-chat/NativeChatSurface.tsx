@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/class-names'
 import { LinkActionPopover } from '@/components/link-actions/LinkActionPopover'
+import {
+  normalizeSyntaxColorScheme,
+  SyntaxColorSchemeContext
+} from '@/lib/syntax-highlighting/syntax-color-scheme'
 import { NATIVE_CHAT_APPEARANCE_ROOT_CLASS } from './appearance/native-chat-appearance-style'
 import { NativeChatFindBar } from './viewport/find/NativeChatFindBar'
 import {
@@ -11,6 +15,7 @@ import { NativeChatSessionHistoryScopeContext } from './native-chat-session-hist
 import { NativeChatLinkProviders } from './links/actions/NativeChatLinkProviders'
 import { NativeChatRunCommandContext } from './markdown/code/native-chat-run-command-context'
 import type { NativeChatSurfaceState } from './use-native-chat-surface'
+import { NativeChatVideoNotesHost } from './media/notes/video/NativeChatVideoNotesHost'
 
 /** Every chat screen's root: the surface's handlers, appearance, context menu, link popover, and
  *  the link handler its rows read, and the Session History its composer's `/resume` opens. */
@@ -24,7 +29,7 @@ export function NativeChatSurface({
   surface: NativeChatSurfaceState
   working: boolean
   children: ReactNode
-  /** Extra root classes, e.g. the size container a structured chat's worker dock measures. */
+  /** Extra root classes, e.g. `relative` for panes with a sliding sheet layer. */
   className?: string
 } & Record<`data-${string}`, string | undefined>): React.JSX.Element {
   const {
@@ -40,6 +45,7 @@ export function NativeChatSurface({
     linkActionRequest,
     closeLinkActions
   } = surface
+  const syntaxColorScheme = normalizeSyntaxColorScheme(appearance.colorScheme)
   return (
     <div
       ref={rootRef}
@@ -50,24 +56,36 @@ export function NativeChatSurface({
       {...rootProps}
       className={cn(
         NATIVE_CHAT_APPEARANCE_ROOT_CLASS,
-        'flex h-full min-h-0 w-full flex-col focus:outline-none',
+        appearance.colorScheme === 'dark'
+          ? 'nc-d'
+          : appearance.colorScheme === 'light'
+            ? 'nc-l'
+            : undefined,
+        // Static: focus:outline-none toggles a variable on this ::selection owner, restyling the whole transcript.
+        // Size containment lets descendants size against the chat pane (`cqh`) rather than the window.
+        'flex h-full min-h-0 w-full flex-col outline-none [container-type:size]',
         className
       )}
       style={appearance}
       data-native-chat-scheme={appearance.colorScheme}
     >
-      <NativeChatLinkProviders links={{ onLinkClick, openFile }}>
-        <NativeChatRunCommandContext value={codeRunner}>
-          <NativeChatSessionHistoryScopeContext.Provider value={sessionHistory}>
-            <NativeChatFindQueryContext value={find.isOpen ? nativeChatFindQuery(find.query) : ''}>
-              {children}
-            </NativeChatFindQueryContext>
-          </NativeChatSessionHistoryScopeContext.Provider>
-        </NativeChatRunCommandContext>
-      </NativeChatLinkProviders>
+      <SyntaxColorSchemeContext.Provider value={syntaxColorScheme}>
+        <NativeChatLinkProviders links={{ onLinkClick, openFile }}>
+          <NativeChatRunCommandContext value={codeRunner}>
+            <NativeChatSessionHistoryScopeContext.Provider value={sessionHistory}>
+              <NativeChatFindQueryContext
+                value={find.isOpen ? nativeChatFindQuery(find.query) : ''}
+              >
+                {children}
+              </NativeChatFindQueryContext>
+            </NativeChatSessionHistoryScopeContext.Provider>
+          </NativeChatRunCommandContext>
+        </NativeChatLinkProviders>
+      </SyntaxColorSchemeContext.Provider>
 
       {menu}
       <LinkActionPopover request={linkActionRequest} onClose={closeLinkActions} />
+      <NativeChatVideoNotesHost root={rootRef} />
     </div>
   )
 }

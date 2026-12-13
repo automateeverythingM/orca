@@ -144,9 +144,7 @@ export function claudeQuestionItems(input: {
       identity,
       body: boundJournalPromptBody({
         kind: 'question',
-        question: legacyCompatible
-          ? first.question
-          : `${questions.length} grouped question${questions.length === 1 ? '' : 's'} from Claude`,
+        question: first.question,
         options: legacyCompatible ? first.options : [],
         ...(legacyCompatible ? { freeTextQuestionId: first.freeTextQuestionId } : {}),
         questions,

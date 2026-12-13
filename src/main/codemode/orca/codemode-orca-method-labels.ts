@@ -121,6 +121,8 @@ export const CODEMODE_ORCA_LABEL_OVERRIDES: ReadonlyMap<string, OrcaMethodLabel>
     'git.mutationInFlight',
     'git.remoteFileUrl',
     'git.remoteCommitUrl',
+    'git.taskFolderMemberDiff',
+    'git.taskFolderStatus',
     'github.repoIssueSource',
     'github.repoSlug',
     'github.repoUpstream',

@@ -31,7 +31,7 @@ export type ClaudeLaunchFlags = {
   thinkingDisplayArgs: Readonly<Record<string, string>>
   visuals: { visuals: NativeChatVisualsLaunch; pluginDir: string | null } | null
   compressionPluginDir: string | null
-  /** The host's setting allows suggestions and the CLI is new enough to be told to pause them. */
+  /** The host's setting allows suggestions and the CLI takes the pause control; a launch with no reader still drops it. */
   promptSuggestions: boolean
   /** Managed settings refused these at an earlier start, so this one leaves them out. */
   refused: { envToDelete: string[]; mcpConfig: boolean }
@@ -124,7 +124,7 @@ export async function resolveClaudeLaunchFlags(
   const thinks =
     thinksFirst ||
     (visuals || compression ? await thinking(CLAUDE_CACHED_FLAG_CHECK_BUDGET_MS, false) : false)
-  // Unproven support stays off: each suggestion is a model request, and an older CLI can't pause one.
+  // Unproven support stays off: each suggestion is a model request.
   const suggests =
     deps.promptSuggestions?.() === true &&
     (await check(

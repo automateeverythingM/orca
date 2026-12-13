@@ -177,13 +177,11 @@ export class BotToolRelay {
     let call: RelayCall | null = null
     let label = ''
     try {
-      const { method, target } = await resolveRelayTarget(
-        this.routes,
-        this.kept,
-        req,
-        res,
-        this.port
-      )
+      const resolved = await resolveRelayTarget(this.routes, this.kept, req, res, this.port)
+      if (!resolved) {
+        return
+      }
+      const { method, target } = resolved
       label = `${target.callerKey} ${target.entry} ${method}`
       // Counted before any wait for a token, so slow refreshes can't pile up calls.
       call = this.kept.admitThroughFront(req, res, () =>
@@ -225,7 +223,7 @@ export class BotToolRelay {
         res,
         body,
         signal: abort.signal,
-        normalizeArrayItems: target.normalizeArrayItems === true
+        normalizeForAntigravity: target.normalizeForAntigravity === true
       })
     } catch (error) {
       this.fail(res, call?.abort.signal, error, label)
@@ -322,7 +320,7 @@ export class BotToolRelay {
       res,
       upstream,
       body,
-      target.normalizeArrayItems === true,
+      target.normalizeForAntigravity === true,
       signal
     )
   }

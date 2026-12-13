@@ -16,6 +16,10 @@ export function structuredAgentLaunchSources(
     refreshAfterMissingProgram: context.environment.refreshAfterMissingProgram,
     ...(deps.resolveAgentLaunchEnv ? { resolveAgentLaunchEnv: deps.resolveAgentLaunchEnv } : {}),
     ...(deps.resolveSessionEnv ? { resolveSessionEnv: deps.resolveSessionEnv } : {}),
+    ...(deps.prepareSelectedCodexHomeForChat
+      ? { prepareSelectedCodexHomeForChat: deps.prepareSelectedCodexHomeForChat }
+      : {}),
+    logger: deps.logger,
     ...(deps.resolveAgentCommandSettings
       ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
       : {}),

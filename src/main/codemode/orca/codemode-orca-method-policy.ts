@@ -120,9 +120,15 @@ export const CODEMODE_ORCA_DENIED_METHODS: ReadonlySet<string> = new Set([
   'bots.composio.disconnect',
   'speech.openAiKey.status',
   'browser.profileImportFromBrowser',
+  'browser.profileImportSitesFromBrowser',
+  'browser.profileListSourceSites',
   'agentSession.toolCaller',
-  // MCP sign-in for the chat's agent.
+  // MCP sign-in and sandboxed MCP App host calls for the chat's agent.
   'agentSession.mcp',
+  'agentSession.mcpAppCallTool',
+  'agentSession.mcpAppDocument',
+  'agentSession.mcpAppReadResource',
+  'agentSession.mcpAppSetModelContext',
   // Host-side commands and remote-host control: proxyCommand, setup/archive scripts, setup approval.
   'ssh.addTarget',
   'ssh.updateTarget',

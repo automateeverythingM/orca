@@ -53,6 +53,10 @@ export const CODEMODE_ORCA_REVIEWED_SOURCE_CONTROL: Readonly<Record<string, Orca
   'git.submoduleStatus': 'read',
   'git.switchBranch': 'write',
   'git.syncLocalBaseBranch': 'write',
+  'git.taskFolderCommitMember': 'write',
+  'git.taskFolderMemberDiff': 'read',
+  'git.taskFolderPushMember': 'destructive',
+  'git.taskFolderStatus': 'read',
   'git.undoLocalBaseBranchSync': 'write',
   'git.unstage': 'write',
   'git.upstreamStatus': 'read',
@@ -134,6 +138,7 @@ export const CODEMODE_ORCA_REVIEWED_SOURCE_CONTROL: Readonly<Record<string, Orca
   'gitlab.workItemDetails': 'read',
   'hostedReview.create': 'destructive',
   'hostedReview.createStacked': 'destructive',
+  'hostedReview.detectProvider': 'write',
   'hostedReview.forBranch': 'write',
   'hostedReview.getCreationEligibility': 'read'
 }

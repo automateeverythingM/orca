@@ -58,6 +58,7 @@ export const CODEMODE_ORCA_REVIEWED_AGENTS: Readonly<Record<string, OrcaMethodLa
   'agentSession.restartLaunchSettled': 'write',
   'agentSession.restartResumable': 'write',
   'agentSession.restartResumableDismiss': 'write',
+  'agentSession.resumeUsageLimitContinue': 'destructive',
   'agentSession.reveal': 'write',
   'agentSession.rewind': 'destructive',
   'agentSession.rewindCheckpoint': 'destructive',

@@ -82,6 +82,7 @@ export const CODEMODE_ORCA_REVIEWED_BROWSER: Readonly<Record<string, OrcaMethodL
   'browser.setMedia': 'write',
   'browser.setOffline': 'write',
   'browser.setSiteColorScheme': 'write',
+  'browser.setSiteFitWidth': 'write',
   'browser.siteDisplay': 'write',
   'browser.snapshot': 'read',
   'browser.stop': 'write',

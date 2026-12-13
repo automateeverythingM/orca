@@ -5,6 +5,7 @@ export const CODEMODE_ORCA_AGENT_LAUNCH_METHODS: ReadonlySet<string> = new Set([
   'agentSession.create',
   'agentSession.ensure',
   'agentSession.restartContinue',
+  'agentSession.resumeUsageLimitContinue',
   'agentSession.continueInterrupted',
   'agent.launch',
   'agent.launchReplay',
@@ -63,6 +64,7 @@ export const CODEMODE_ORCA_WAKE_METHODS: ReadonlySet<string> = new Set([
 export const CODEMODE_ORCA_OUTWARD_METHODS: ReadonlySet<string> = new Set([
   // Pushes and merges.
   'git.push',
+  'git.taskFolderPushMember',
   // Pushes the upstream default branch to the fork's origin.
   'git.forkSync',
   'github.mergePR',

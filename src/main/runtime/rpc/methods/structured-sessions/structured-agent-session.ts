@@ -4,6 +4,7 @@ import {
 } from '../../../../../shared/bots/bot-share-rpc-methods'
 import { STRUCTURED_AGENT_SESSION_CANCEL_METHOD } from '../structured-agent-session-cancel-method'
 import { STRUCTURED_AGENT_SESSION_MCP_METHODS } from './catalog/structured-agent-session-mcp'
+import { STRUCTURED_AGENT_SESSION_MCP_APP_METHODS } from './catalog/structured-agent-session-mcp-app'
 import { STRUCTURED_AGENT_SESSION_AUTO_REVIEW_METHODS } from './conversation/structured-agent-session-auto-review-approval'
 import { STRUCTURED_AGENT_SESSION_ACCOUNT_USAGE_METHODS } from './catalog/structured-agent-session-account-usage'
 import { STRUCTURED_AGENT_SESSION_SIGN_IN_ENV_METHODS } from './catalog/structured-agent-session-sign-in-env'
@@ -54,19 +55,7 @@ import { STRUCTURED_AGENT_SESSION_BACKGROUND_COMMAND_METHODS } from './history/s
 import { STRUCTURED_AGENT_SESSION_TOOL_CALLER_METHODS } from './identity/structured-agent-session-tool-caller'
 import { STRUCTURED_AGENT_SESSION_SEND_RECORDED_METHODS } from './history/structured-agent-session-send-recorded'
 import { STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS } from './catalog/structured-agent-session-options-read'
-import {
-  AttachParams,
-  ConversationCommandParams,
-  CreateParams,
-  CreateSupportParams,
-  FindParams,
-  HistoryParams,
-  RewindCheckpointParams,
-  RewindParams,
-  SendParams,
-  SleepWorkspaceParams,
-  UnsubscribeParams
-} from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
+import * as sessionParams from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-params'
 import '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-continue-params'
 import '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-rename-params'
 import '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-queued-edit-params'
@@ -84,7 +73,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.rewind',
     permission: 'workspace',
     share: 'not-shared',
-    params: RewindParams,
+    params: sessionParams.RewindParams,
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)
       await ensureHostInstalled(ctx)
@@ -95,7 +84,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.rewindCheckpoint',
     permission: 'workspace',
     share: 'not-shared',
-    params: RewindCheckpointParams,
+    params: sessionParams.RewindCheckpointParams,
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)
       await ensureHostInstalled(ctx)
@@ -110,14 +99,14 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.conversationCommand',
     permission: 'workspace',
     share: 'not-shared',
-    params: ConversationCommandParams,
+    params: sessionParams.ConversationCommandParams,
     handler: runConversationCommandForClient
   }),
   defineMethod({
     name: 'agentSession.createSupport',
     permission: 'workspace',
     share: 'not-shared',
-    params: CreateSupportParams,
+    params: sessionParams.CreateSupportParams,
     handler: handleStructuredAgentSessionCreateSupport
   }),
   defineLayoutWriteMethod({
@@ -125,7 +114,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     requires: ['accounts'],
     permission: 'workspace',
     share: 'not-shared',
-    params: CreateParams,
+    params: sessionParams.CreateParams,
     handler: ORCA_LAYOUT_OWNER_IS_MAIN
       ? refusingStructuredAgentSessionCreatesClosedFirst(handleStructuredAgentSessionCreate)
       : handleStructuredAgentSessionCreate
@@ -134,14 +123,14 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.ensure',
     permission: 'workspace',
     share: 'not-shared',
-    params: AttachParams,
+    params: sessionParams.AttachParams,
     handler: async (params, ctx) => attachClientSuppliedLocation(params, ctx)
   }),
   defineMethod({
     name: 'agentSession.send',
     permission: 'workspace',
     share: SHARE_BY_ENVELOPE_SESSION,
-    params: SendParams,
+    params: sessionParams.SendParams,
     handler: sendStructuredAgentSessionForClient
   }),
   STRUCTURED_AGENT_SESSION_CANCEL_METHOD,
@@ -152,7 +141,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.sleepWorkspace',
     permission: 'workspace',
     share: 'not-shared',
-    params: SleepWorkspaceParams,
+    params: sessionParams.SleepWorkspaceParams,
     handler: async (params, ctx) => {
       requireStructuredCapability(ctx)
       // A teammate sleeps their own list's chats in their agent's Home; the owner sleeps them all.
@@ -215,7 +204,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.find',
     permission: 'workspace',
     share: SHARE_BY_SESSION,
-    params: FindParams,
+    params: sessionParams.FindParams,
     handler: async ({ sessionId, ...input }, ctx) => {
       const host = await requireInstalledHost(ctx, sessionId)
       const { findInStructuredAgentSession } =
@@ -232,18 +221,20 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.history',
     permission: 'workspace',
     share: SHARE_BY_SESSION,
-    params: HistoryParams,
+    params: sessionParams.HistoryParams,
     handler: async (params, ctx) => {
       const host = await requireInstalledHost(ctx, params.sessionId)
+      const readsCurrentRequests = clientReadsCurrentRequests(ctx)
+      const scope = ctx.clientKind === 'mobile' && readsCurrentRequests ? 'own-agent' : undefined
       return projectReceiptDeviceHistory(
         projectTurnItemHistory(
           queuedImages.projectQueuedImageCardHistory(
             projectBackgroundTaskHistory(
               await host.history(
                 params,
-                undefined,
+                scope,
                 queuedImages.queuedImageHistoryReader(ctx),
-                clientSupportsSnapshotCatchUp(ctx) && clientReadsCurrentRequests(ctx)
+                clientSupportsSnapshotCatchUp(ctx) && readsCurrentRequests
               ),
               ctx
             ),
@@ -262,7 +253,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
     name: 'agentSession.unsubscribe',
     permission: 'workspace',
     share: SHARE_BY_SESSION,
-    params: UnsubscribeParams,
+    params: sessionParams.UnsubscribeParams,
     handler: async (params, ctx) => {
       requireStructuredCleanupHost(ctx)
       const base = subscriptionBaseFor(ctx, params.sessionId)
@@ -295,6 +286,7 @@ export const STRUCTURED_AGENT_SESSION_METHODS = [
   ...STRUCTURED_AGENT_SESSION_ACCOUNT_USAGE_METHODS,
   ...STRUCTURED_AGENT_SESSION_SIGN_IN_ENV_METHODS,
   ...STRUCTURED_AGENT_SESSION_MCP_METHODS,
+  ...STRUCTURED_AGENT_SESSION_MCP_APP_METHODS,
   ...STRUCTURED_AGENT_SESSION_AUTO_REVIEW_METHODS,
   ...STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS
 ]

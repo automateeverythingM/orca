@@ -22,6 +22,7 @@ import * as pageBounds from './native-chat-rpc-page-bounds'
 import { resumeIndex } from './native-chat-resume-index'
 import * as nativeChatParams from '../../../../../shared/rpc-contract/native-chat/native-chat-params'
 import * as codeBlockRun from '../../../../native-chat/code-block-run/native-chat-code-block-runner'
+import { HOST_COPY } from '../../../../../shared/host-copy/host-copy'
 
 // Default to a small transcript tail for fast paired-client paint; clients page older history, while local IPC stays virtualized.
 const MOBILE_NATIVE_CHAT_DEFAULT_WINDOW = 40
@@ -255,7 +256,7 @@ export const NATIVE_CHAT_METHODS = [
           type: 'snapshot',
           messages: [],
           hasMore: false,
-          error: 'Transcript unavailable'
+          error: HOST_COPY.transcriptUnavailable
         })
       }
       unsubscribe = subscription.unsubscribe

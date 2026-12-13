@@ -1,5 +1,6 @@
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { PrepareNativeChatVisuals } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
+import { resolveProviderChildEnv } from '../../provider-process/provider-process-launch'
 import type { AcpLaunchSpec } from './acp-launch-contract'
 import type { AcpSkillRootsLaunch } from './acp-skill-roots'
 import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
@@ -16,14 +17,17 @@ export function acpProcessEnvironment(launch: {
 }
 import type { NativeChatSkillRoot } from '../../native-chat/native-chat-skill-roots'
 import type { StructuredAgentLaunchBasis } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
-import { visualsByInstructions } from './acp-visuals-instructions'
+import { canLoadAcpVisuals } from './acp-visuals-instructions'
 
 /** Resolve visuals, compression, and linked-project skill folders in load order for an ACP launch. */
 export async function resolveAcpBundledSkillInputs(
   spec: AcpLaunchSpec,
-  basis: Pick<StructuredAgentLaunchBasis, 'visuals' | 'compressionSkill' | 'linkedSkills'>
+  basis: Pick<
+    StructuredAgentLaunchBasis,
+    'visuals' | 'compressionSkill' | 'linkedSkills' | 'readOnly' | 'toolFree'
+  >
 ) {
-  const loadsBundled = Boolean(spec.skillRoots || visualsByInstructions(spec))
+  const loadsBundled = canLoadAcpVisuals(spec, basis)
   const [visuals, compressionSkill, linked] = await Promise.all([
     loadsBundled ? basis.visuals() : null,
     loadsBundled ? (basis.compressionSkill?.() ?? null) : null,
@@ -50,15 +54,12 @@ export function childEnvironmentView(
   inherited: NodeJS.ProcessEnv,
   envToDelete: readonly string[]
 ): Record<string, string> {
+  const resolved = resolveProviderChildEnv({ env, envToDelete }, inherited)
   const view: Record<string, string> = {}
-  for (const [key, value] of Object.entries(inherited)) {
+  for (const [key, value] of Object.entries(resolved)) {
     if (value !== undefined) {
       view[key] = value
     }
-  }
-  Object.assign(view, env)
-  for (const key of envToDelete) {
-    delete view[key]
   }
   return view
 }
