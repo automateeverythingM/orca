@@ -55,7 +55,7 @@ afterEach(async () => {
 
 /** An agent on a chat whose `orca.*` is the production rpc over a real runtime; it denies every approval. */
 async function agent(mode: GateMode): Promise<Client> {
-  const rpc = codemodeOrcaRuntimeRpc(new OrcaRuntimeService(null))
+  const rpc = await codemodeOrcaRuntimeRpc(new OrcaRuntimeService(null))
   service = new CodemodeService({
     workerPath,
     log: () => {},

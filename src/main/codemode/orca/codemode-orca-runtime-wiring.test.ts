@@ -11,7 +11,7 @@ afterEach(() => {
 describe('codemodeOrcaRuntimeRpc', () => {
   it("exposes Orca's registry and dispatches through a real dispatcher as the chat", async () => {
     const dispatched = vi.spyOn(RpcDispatcher.prototype, 'dispatch')
-    const rpc = codemodeOrcaRuntimeRpc(new OrcaRuntimeService(null))
+    const rpc = await codemodeOrcaRuntimeRpc(new OrcaRuntimeService(null))
     const access = createOrcaRpcAccess({ ...rpc, sessionId: 's1', root: '/repo' })
 
     const areas = access.index().areas()
