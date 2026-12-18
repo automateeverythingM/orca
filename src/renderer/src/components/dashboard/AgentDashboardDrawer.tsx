@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   DashboardModeSwitcher,
   readSavedDashboardViewMode,
@@ -30,6 +31,7 @@ import { AgentDashboardSettingsMenu } from './settings/AgentDashboardSettingsMen
 import { useLiveDashboardSnapshot } from './snapshot/useLiveDashboardSnapshot'
 import { useAgentDashboardTelemetry } from './board/use-agent-dashboard-telemetry'
 import { useTranslate } from '@/i18n/use-translate'
+import { restoreFocusOnClose } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import { resolveSidebarDrawerLeftEdge } from '@/components/sidebar/chrome/sidebar-drawer-left-edge'
 import { selectAppRailWidth, selectWorkspaceListOpen } from '@/components/app-rail/app-rail-layout'
 import { appStoreActions } from '@/store/actions'
@@ -145,10 +147,10 @@ export function AgentDashboardDrawer({
   statusBarVisible
 }: AgentDashboardDrawerProps): React.JSX.Element {
   const t = useTranslate()
-  const open = useAppStore((s) => s.agentDashboardDrawerOpen)
+  const open = useAppStoreKey('agentDashboardDrawerOpen')
   const setOpen = appStoreActions.setAgentDashboardDrawerOpen
   const sidebarOpen = useAppStore(selectWorkspaceListOpen)
-  const sidebarWidth = useAppStore((s) => s.sidebarWidth)
+  const sidebarWidth = useAppStoreKey('sidebarWidth')
   const [menuOpen, setMenuOpen] = useState(false)
   const boardRef = useRef<HTMLDivElement | null>(null)
   const focusReturnRef = useRef<{ opener: HTMLElement | null; handoff: boolean }>({
@@ -171,11 +173,13 @@ export function AgentDashboardDrawer({
 
   // No Radix trigger exists for this store-driven drawer, so return focus only when unmount dropped it to body.
   const handleCloseAutoFocus = useCallback((event: Event) => {
-    event.preventDefault()
     const { opener, handoff } = focusReturnRef.current
-    if (!handoff && (!document.activeElement || document.activeElement === document.body)) {
-      opener?.focus({ preventScroll: true })
-    }
+    focusReturnRef.current = { opener: null, handoff: false }
+    restoreFocusOnClose(event, () => {
+      if (!handoff && (!document.activeElement || document.activeElement === document.body)) {
+        opener?.focus({ preventScroll: true })
+      }
+    })
   }, [])
   // Radix does not report close for unmounted menus; reset or the next drawer open could block outside dismissal.
   const close = useCallback(() => {

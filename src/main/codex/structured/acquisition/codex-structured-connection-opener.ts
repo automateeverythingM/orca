@@ -1,3 +1,11 @@
+import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import {
+  isAgentSessionPreSpawnError,
+  launchPreparationFailure
+} from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
+import { withLaunchModel } from '../launch/codex-structured-launch-resolution'
+import type { StructuredLaunchRequest } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
+import { structuredLaunchRequestOf } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-startup-attempt-contract'
 import {
   spawnCodexAppServerConnection,
   spawnRelayedCodexAppServerConnection
@@ -8,13 +16,14 @@ import {
   reportCodexSharedServerProblem,
   type CodexServerFallbackReason
 } from '../../app-server/codex-server-launch-telemetry'
-import { isAgentSessionPreSpawnError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { sharedCodexServerPool } from '../../app-server/shared-servers/codex-shared-server-pool'
 import { codexSharedJoinProblemFacts } from '../../app-server/shared-servers/codex-shared-server-problem-facts'
 import { CodexSharedServerUncontainedError } from '../../app-server/shared-servers/codex-shared-server-windows-job'
 import { codexSkillRoots } from '../launch/codex-structured-skill-roots'
 import { codexSystemHomeMissingCheck } from './codex-system-home-missing'
 import {
+  KeptProviderRelayEndedError,
+  KeptProviderRelayUnreachableError,
   providerRelayRouteInstalled,
   takeProviderRelayHandedBack
 } from '../../../provider-relay/app-provider-relays'
@@ -22,7 +31,10 @@ import { providerRelayRunGate } from '../../../provider-relay/provider-relay-run
 import { refuseUnprovenUnroutedRun } from '../../../provider-relay/provider-relay-unrouted-gate'
 import { traceRelayFallback } from '../../../provider-relay/provider-relay-route'
 import { providerRelayPlacedRunOf } from '../../../provider-relay/provider-relay-placed-records'
-import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
+import {
+  codexPooledRunOf,
+  sameCodexRun
+} from '../../app-server/shared-servers/codex-shared-server-kept-runs'
 import {
   providerRelayFrontPinned,
   refuseFrontOutsideRelay
@@ -61,9 +73,14 @@ export function codexConnectionOpener(
     | 'appBoundGrants'
     | 'ephemeral'
     | 'threadConfig'
+    | 'launchAccount'
   >,
   /** The chat's start: cancelled or superseded, or its Stop aborted the signal. */
-  startup: { attempt?: { readonly cancelled: boolean }; signal?: AbortSignal | undefined } = {},
+  startup: {
+    attempt?: { readonly cancelled: boolean }
+    signal?: AbortSignal | undefined
+    start?: StructuredLaunchRequest['start']
+  } = {},
   platform: NodeJS.Platform = process.platform,
   pool: () => Pick<ReturnType<typeof sharedCodexServerPool>, 'open'> = sharedCodexServerPool
 ): CodexConnectionOpen {
@@ -95,7 +112,8 @@ export function codexConnectionOpener(
       return connection
     }
   // A run kept on a shared server is reattached there whatever the setting says now.
-  const pooledRun = platform !== 'win32' && codexPooledRunOf(sessionId) !== null
+  const currentPooledRun = () => (platform === 'win32' ? null : codexPooledRunOf(sessionId))
+  const pooledRun = currentPooledRun()
   // A chat's own app-server runs under the terminal daemon where it can, so it survives a restart.
   // Windows never shares one (a shared server's Stop can't be attributed to one chat there), and
   // neither does a chat whose tools were given the daemon's front (a bot's): a shared server has
@@ -153,10 +171,15 @@ export function codexConnectionOpener(
     }
     // A chat's own agent kept from its last run is reattached as its own, never beside a pooled one;
     // a pooled run that ended lets a chat no longer pooled start its own.
-    const ownNext = pooledRun
+    const placed = currentPooledRun()
+    const ownNext = placed
       ? !pooled && (await providerRelayRunGate(sessionId, 'gone')) === 'gone'
       : await ownRunMayBeKept(sessionId)
     if (ownNext) {
+      const current = currentPooledRun()
+      if (current && !sameCodexRun(placed, current)) {
+        throw new KeptProviderRelayUnreachableError(sessionId, 'held-by-other')
+      }
       sharedOpeners.delete(open)
       return own(pooledRun ? (ineligibleReason() ?? initialIneligible) : 'own_run_kept')(
         connectionLaunch,
@@ -173,9 +196,11 @@ export function codexConnectionOpener(
     return pool()
       .open(connectionLaunch, handlers ?? {}, {
         sessionId,
+        start: startup.start,
         skillRoots,
         codexVersion: launch.codexVersion ?? null,
         ...(freshStart ? { freshStart } : {}),
+        ...(launch.launchAccount ? { launchAccount: launch.launchAccount } : {}),
         // A shared server runs no daemon tool front, and an ephemeral thread has no persisted
         // history to rebuild after a restart, so either ends with this app.
         keepable: !appBound
@@ -213,4 +238,24 @@ export function codexConnectionOpener(
 async function ownRunMayBeKept(sessionId: string): Promise<boolean> {
   const run = providerRelayPlacedRunOf(sessionId)
   return run !== null && (await providerRelayRunGate(sessionId, 'gone')) !== 'gone'
+}
+
+export async function prepareCodexConnectionLaunch(
+  resolveLaunch: CodexStructuredSessionAdapterDeps['resolveLaunch'],
+  acquireInput: StructuredAgentSessionAcquireInput,
+  start: StructuredLaunchRequest['start']
+): Promise<CodexStructuredLaunch> {
+  const resolvedLaunch = await resolveLaunch({
+    ...structuredLaunchRequestOf(acquireInput),
+    start
+  }).catch((error: unknown) => {
+    if (
+      error instanceof KeptProviderRelayUnreachableError ||
+      error instanceof KeptProviderRelayEndedError
+    ) {
+      throw error
+    }
+    throw launchPreparationFailure(error)
+  })
+  return withLaunchModel(resolvedLaunch, acquireInput.options)
 }

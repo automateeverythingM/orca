@@ -98,6 +98,7 @@ export const CODEMODE_ORCA_OUTWARD_METHODS: ReadonlySet<string> = new Set([
   'google.docs.comment',
   // Bot posts to Slack or GitHub, and mirroring a chat into Slack.
   'connector.reply',
+  'connector.postOwner',
   'connector.act',
   'connector.slackMirror.post',
   'connector.slackMirror.set'
@@ -141,5 +142,6 @@ export const CODEMODE_ORCA_PRIVATE_READ_METHODS: ReadonlySet<string> = new Set([
   'browser.storage.local.get',
   'browser.storage.session.get',
   // Outbound fetch.
-  'linkPreview.get'
+  'linkPreview.get',
+  'linkPreview.image'
 ])

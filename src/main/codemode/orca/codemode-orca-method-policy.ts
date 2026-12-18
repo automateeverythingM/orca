@@ -71,7 +71,9 @@ export const CODEMODE_ORCA_CLIENT_PROTOCOL_METHODS: ReadonlySet<string> = new Se
   'agentSession.restartResume',
   'orchestration.workerTerminalUserInput',
   'orchestration.workerChatTouch',
-  'terminal.openInputSession'
+  'terminal.openInputSession',
+  // Connection-scoped client view reporting, same protocol role as sidebarInputs.reportView.
+  'layout.reportView'
 ])
 
 export function isClientProtocolMethod(name: string): boolean {
@@ -89,6 +91,7 @@ export const CODEMODE_ORCA_DENIED_METHODS: ReadonlySet<string> = new Set([
   'agentSession.respondToApproval',
   'agentSession.respondToQuestion',
   'agentSession.setOption',
+  'agentSession.setTargetSelection',
   'agentSession.approveAutoReviewDenial',
   'agentSession.skipAsyncQuestions',
   'orchestration.approvalAnswer',

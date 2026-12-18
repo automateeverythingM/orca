@@ -1,14 +1,17 @@
 import type {
   CanUseTool,
+  ElicitationResult,
   OnElicitation,
   OnUserDialog,
   PermissionResult
 } from '@anthropic-ai/claude-agent-sdk'
-import type {
-  ClaudePromptRegistration,
-  ClaudePromptRegistry,
-  ClaudePromptReply
+import {
+  isClaudeElicitationReply,
+  type ClaudePendingPrompt,
+  type ClaudePromptRegistry,
+  type ClaudePromptReply
 } from './claude-prompt-registry'
+import { claudeElicitationForm } from './claude-mcp-elicitation'
 import type { ClaudeStructuredSessionEvent } from '../lifecycle/claude-structured-session-event'
 import type { ClaudeStreamJsonConnectionHandlers } from '../../claude-stream-json-connection'
 import type { ClaudeStructuredLaunch } from '../launch/claude-structured-launch-resolution'
@@ -29,10 +32,6 @@ import {
   claudePermissionPresentation,
   claudePermissionSubject
 } from './claude-permission-presentation'
-import {
-  CLAUDE_ELICITATION_DECLINE,
-  claudeElicitationPresentation
-} from './claude-elicitation-prompt'
 
 export type ClaudePermissionCallbackDeps = {
   sessionId: string
@@ -40,14 +39,9 @@ export type ClaudePermissionCallbackDeps = {
   emit: (event: ClaudeStructuredSessionEvent) => void
   /** Read once per request: whether this process's Full access applied where the request arrived. */
   fullAccessAt: (requestId: string) => boolean
-  /** This process was launched with code mode's `orca` server, whose approvals arrive as forms. */
-  codemode?: boolean
   /** A read-only session has no chat to answer a prompt, so every request is refused at once. */
   readOnly?: ReadOnlySessionMode | null
 }
-
-/** The launch config name of code mode's server, as Claude reports it on an elicitation. */
-const CODEMODE_SERVER_NAME = 'orca'
 
 /** Questions and plan approval need the user's answer, not a permission; Full access never answers them. */
 const USER_ANSWERED_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode'])
@@ -60,10 +54,6 @@ function needsUserAnswer(toolName: string, options: Parameters<CanUseTool>[2]): 
   )
 }
 
-function isPermissionResult(reply: ClaudePromptReply): reply is PermissionResult {
-  return 'behavior' in reply
-}
-
 function denySafeResult(toolUseId: string | undefined): PermissionResult {
   return {
     behavior: 'deny',
@@ -72,23 +62,24 @@ function denySafeResult(toolUseId: string | undefined): PermissionResult {
   }
 }
 
-/** Opens a card and waits for the person; provider cancellation withdraws it. */
-function awaitClaudePromptAnswer<R>(
-  deps: ClaudePermissionCallbackDeps,
-  registration: Omit<ClaudePromptRegistration, 'settle'>,
+const DECLINED: ElicitationResult = { action: 'decline' }
+
+/** Shows the registered card and waits for its answer. Undefined when no card could be registered;
+ *  null when the provider withdrew the request, which writes no response. */
+function awaitClaudePromptAnswer<R extends ClaudePromptReply>(
+  deps: Pick<ClaudePermissionCallbackDeps, 'sessionId' | 'prompts' | 'emit'>,
   signal: AbortSignal,
-  answer: (reply: ClaudePromptReply | null) => R,
-  unregistered: R
-): Promise<R> {
-  return new Promise<R>((resolve) => {
+  register: (settle: (reply: R | null) => void) => ClaudePendingPrompt | null
+): Promise<R | null | undefined> {
+  return new Promise<R | null | undefined>((resolve) => {
     let cancel = (): void => {}
-    const settle = (reply: ClaudePromptReply | null): void => {
+    const settle = (response: R | null): void => {
       signal.removeEventListener('abort', cancel)
-      resolve(answer(reply))
+      resolve(response)
     }
-    const prompt = deps.prompts.register({ ...registration, settle })
+    const prompt = register(settle)
     if (!prompt) {
-      resolve(unregistered)
+      resolve(undefined)
       return
     }
     cancel = (): void => {
@@ -99,6 +90,7 @@ function awaitClaudePromptAnswer<R>(
           promptKey: prompt.promptKey,
           ...(signal.reason === CLAUDE_AGENT_ENDED_ABORT ? { agentEnded: true } : {})
         })
+        // Null tells the SDK to write no response to the cancelled request.
         settle(null)
       }
     }
@@ -132,10 +124,9 @@ export function buildClaudePermissionCallbacks(deps: ClaudePermissionCallbackDep
     if (fullAccess && toolName && !needsUserAnswer(toolName, options)) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input, ...echoed })
     }
-    const subject = claudePermissionSubject(toolName, input)
-    return awaitClaudePromptAnswer<PermissionResult | null>(
-      deps,
-      {
+    return awaitClaudePromptAnswer<PermissionResult>(deps, options.signal, (settle) => {
+      const subject = claudePermissionSubject(toolName, input)
+      return deps.prompts.register({
         ...claudePermissionPresentation(options),
         ...(subject ? { subject } : {}),
         requestId: options.requestId,
@@ -143,46 +134,34 @@ export function buildClaudePermissionCallbacks(deps: ClaudePermissionCallbackDep
         toolUseId: options.toolUseID,
         input,
         suggestions: options.suggestions ?? [],
+        // A tool call's card never takes a form's answer.
+        settle: (reply) =>
+          settle(
+            reply && isClaudeElicitationReply(reply) ? denySafeResult(options.toolUseID) : reply
+          ),
         ...(options.agentID ? { agentId: options.agentID } : {})
-      },
-      options.signal,
-      // Null tells the SDK to write no response to the cancelled request.
-      (reply) => (reply && isPermissionResult(reply) ? reply : null),
-      denySafeResult(options.toolUseID)
-    )
+      })
+    }).then((reply) => (reply === undefined ? denySafeResult(options.toolUseID) : reply))
+  }
+
+  // No card can show the request, or no person can answer it: Claude hears the person declined.
+  const onElicitation: OnElicitation = (request, options) => {
+    const form = deps.readOnly ? null : claudeElicitationForm(request)
+    if (!form) {
+      return Promise.resolve(DECLINED)
+    }
+    return awaitClaudePromptAnswer<ElicitationResult>(deps, options.signal, (settle) =>
+      deps.prompts.registerElicitation({
+        requestId: options.requestId,
+        serverName: request.serverName,
+        form,
+        // A form's card never takes a tool call's answer.
+        settle: (reply) => settle(reply && !isClaudeElicitationReply(reply) ? DECLINED : reply)
+      })
+    ).then((reply) => (reply === undefined ? DECLINED : reply))
   }
 
   const onUserDialog: OnUserDialog = () => Promise.resolve({ behavior: 'cancelled' })
-
-  // An MCP server's question is the person's to answer: Full access never answers it. Only code
-  // mode's own approvals are shown; any other server's question is declined as before, unasked.
-  const onElicitation: OnElicitation = (request, options) => {
-    if (deps.codemode !== true || request.serverName !== CODEMODE_SERVER_NAME) {
-      return Promise.resolve(CLAUDE_ELICITATION_DECLINE)
-    }
-    const form = claudeElicitationPresentation(request)
-    if (!form) {
-      return Promise.resolve(CLAUDE_ELICITATION_DECLINE)
-    }
-    return awaitClaudePromptAnswer(
-      deps,
-      {
-        ...(request.title ? { title: request.title } : {}),
-        ...(request.displayName ? { displayName: request.displayName } : {}),
-        ...(request.description ? { description: request.description } : {}),
-        requestId: options.requestId,
-        toolName: request.serverName,
-        // No tool call carries an elicitation; the request id keys it alone.
-        toolUseId: `elicitation:${options.requestId}`,
-        input: {},
-        suggestions: [],
-        form
-      },
-      options.signal,
-      (reply) => (reply && !isPermissionResult(reply) ? reply : CLAUDE_ELICITATION_DECLINE),
-      CLAUDE_ELICITATION_DECLINE
-    )
-  }
 
   return { canUseTool, onUserDialog, onElicitation }
 }
@@ -192,8 +171,8 @@ type ClaudeExitHandler = NonNullable<ClaudeStreamJsonConnectionHandlers['onExit'
 /** One process's permission handlers. Only Orca's Full access launch grants auto-allow; Own settings
  *  never does, whatever Claude reports, and no other process's launch or reports carry over. */
 export function claudeLaunchPermissions(
-  deps: Omit<ClaudePermissionCallbackDeps, 'fullAccessAt' | 'codemode' | 'readOnly'>,
-  launch: Pick<ClaudeStructuredLaunch, 'options' | 'providerSessionId' | 'codemode' | 'readOnly'>,
+  deps: Omit<ClaudePermissionCallbackDeps, 'fullAccessAt' | 'readOnly'>,
+  launch: Pick<ClaudeStructuredLaunch, 'options' | 'providerSessionId' | 'readOnly'>,
   bypassRefused?: () => boolean
 ): {
   handlers: Pick<
@@ -215,8 +194,7 @@ export function claudeLaunchPermissions(
   const callbacks = buildClaudePermissionCallbacks({
     ...deps,
     readOnly: launch.readOnly,
-    fullAccessAt: (requestId) => (policy ?? live)?.allows(requestId) ?? false,
-    codemode: launch.codemode === true
+    fullAccessAt: (requestId) => (policy ?? live)?.allows(requestId) ?? false
   })
   return {
     handlers: {

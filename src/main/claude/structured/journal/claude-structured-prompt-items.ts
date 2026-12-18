@@ -110,9 +110,6 @@ export function claudeQuestionItems(input: {
     sessionId: input.sessionId,
     promptKey: input.prompt.promptKey
   })
-  if (input.prompt.form) {
-    return [{ identity, body: boundJournalPromptBody(input.prompt.form.body) }]
-  }
   const values = Array.isArray(input.prompt.input.questions) ? input.prompt.input.questions : []
   const questions = values.flatMap((value, index): AgentJournalQuestion[] => {
     const question = claudeRecord(value)

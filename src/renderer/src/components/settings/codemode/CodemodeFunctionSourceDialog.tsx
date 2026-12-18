@@ -9,7 +9,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
-import { formatUiCoarseRelativeTime } from '@/i18n/relative-time-format'
+import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import type {
   CodemodeLibEntryView,
@@ -144,7 +144,7 @@ export function CodemodeFunctionSourceDialog({
             {versions.map((entry) =>
               choice(
                 entry.version,
-                formatUiCoarseRelativeTime(entry.savedAt - now),
+                formatUiRelativeTime(entry.savedAt - now),
                 uiDateTimeFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(entry.savedAt)
               )
             )}

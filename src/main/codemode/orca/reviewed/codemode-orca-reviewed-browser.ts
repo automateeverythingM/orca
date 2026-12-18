@@ -135,6 +135,7 @@ export const CODEMODE_ORCA_REVIEWED_BROWSER: Readonly<Record<string, OrcaMethodL
   'emulator.type': 'write',
   'emulator.unregisterActive': 'write',
   'linkPreview.get': 'write',
+  'linkPreview.image': 'write',
   'speech.dictation.cancel': 'write',
   'speech.dictation.chunk': 'write',
   'speech.dictation.finish': 'write',

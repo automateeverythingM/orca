@@ -45,6 +45,7 @@ export function NativeChatComposerField({
   imageAttachments,
   numberImages = false,
   attachmentEnvironmentId,
+  terminalHost,
   sendButtonDisabled,
   sendBlockedReason,
   sendPending = false,
@@ -192,10 +193,11 @@ export function NativeChatComposerField({
   const runSteerPreview = useLatestHandler(onSteerPreview ?? noop)
   const stop = useLatestHandler(onStop ?? noop)
   const exitGoalMode = useLatestHandler(goalMode?.exit ?? noop)
-  const compressionControl = useNativeChatComposerCompression(
-    draftScopeKey,
-    Boolean(editSession || launchPrompt)
-  )
+  // A launch prompt sits in a popover, so it takes the app's surface instead of the chat's.
+  const launch = launchPrompt !== undefined
+  // A queued-message edit sits inside its queue row, so it skips the dock's strip, gutter and column.
+  const docked = !launch && !editSession
+  const compressionControl = useNativeChatComposerCompression(draftScopeKey, !docked)
 
   // Browser owns the provisional value; React synchronizes drafts only between IME sessions.
   useLayoutEffect(() => {
@@ -218,10 +220,6 @@ export function NativeChatComposerField({
 
   // Stable so the memoized option pickers keep their identity.
   const focusComposer = useCallback(() => textareaRef.current?.focus(), [textareaRef])
-  // A launch prompt sits in a popover, so it takes the app's surface instead of the chat's.
-  const launch = launchPrompt !== undefined
-  // A queued-message edit sits inside its queue row, so it skips the dock's strip, gutter and column.
-  const docked = !launch && !editSession
   const card = useRef<HTMLDivElement>(null)
   const joined = useNativeChatDockJoinedCard('composer')
   const joinedCard = docked ? joined : null
@@ -291,6 +289,7 @@ export function NativeChatComposerField({
                     key={attachment.id}
                     attachment={attachment}
                     hostEnvironmentId={attachmentEnvironmentId}
+                    terminalHost={terminalHost}
                     notesScopeKey={draftScopeKey}
                     number={numberImages ? index + 1 : undefined}
                     onRemove={onRemoveImageAttachment}

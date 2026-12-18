@@ -100,7 +100,6 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
     this.backgroundCheckLaunchPending = true
     this.backgroundCheckPromotedToUserInitiated = false
     const attemptId = this.beginUpdateCheckAttempt()
-    const autoUpdater = this.getAutoUpdater()
     const launch = (): Promise<unknown> | undefined => {
       if (
         this.pendingQuitAndInstallTimer ||
@@ -121,8 +120,7 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
         })
         return undefined
       }
-      this.markUpdateCheckLaunched(attemptId)
-      return autoUpdater.checkForUpdates()
+      return this.launchUpdateCheck(attemptId)
     }
     const run = this.runNotifyOnlyUpstreamCheck(attemptId).then((handled) => {
       if (handled) {

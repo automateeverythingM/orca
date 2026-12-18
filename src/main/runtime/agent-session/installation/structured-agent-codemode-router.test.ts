@@ -41,7 +41,8 @@ describe('CodemodeAcquisitionRouter', () => {
   it("binds an attempt's launch to the child it acquired", async () => {
     const { routed, calls } = router(async () => ({
       process: PROCESS,
-      acquisitionGeneration: 'generation-1'
+      acquisitionGeneration: 'generation-1',
+      launchAccount: { kind: 'untracked' }
     }))
     await routed.acquire(attempt('attempt-1'))
     expect(calls).toEqual(['bind s1 attempt-1 generation-1'])

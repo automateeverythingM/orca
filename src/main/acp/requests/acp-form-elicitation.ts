@@ -6,7 +6,10 @@ import {
   legacyAgentSessionQuestionAnswers
 } from '../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { AgentJournalQuestion } from '../../../shared/agent-session/journal/agent-session-journal-types'
-import { MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS } from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import {
+  MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS,
+  MAX_JOURNAL_PROMPT_OPTIONS
+} from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
 import { pendingAcpResolution, type AcpRequestPresentation } from '../acp-dialects/acp-dialect'
 import { AcpRpcError } from '../transport/acp-errors'
 
@@ -122,27 +125,36 @@ function defaultText(property: Property): { multiline?: true; initialValue?: str
     : {}
 }
 
-function choiceList(property: Property): z.infer<typeof choiceSchema>[] | undefined {
-  if (property.type === 'boolean') {
-    return undefined
-  }
-  return property.type === 'array' ? property.items?.anyOf : property.oneOf
+function choiceList(p: Property): z.infer<typeof choiceSchema>[] | undefined {
+  return p.type === 'boolean' ? undefined : p.type === 'array' ? p.items?.anyOf : p.oneOf
 }
 
-/** Keeps form field identity while presenting choices and text on the existing question card.
- *  With `writeIns`, a choice field without a text companion also takes typed text as its value
- *  (added to an array's). */
-export function acpFormElicitationPresentation(
+/** The card shows a few fields. An MCP server reads the answer as data, so a form with a field
+ *  the card cut off can't be answered: a required one would go incomplete, and an optional text
+ *  one would carry the "ask again" note the person never wrote. */
+export function acpFormShowsEveryField(
   params: unknown,
-  { writeIns = false }: { writeIns?: boolean } = {}
-): AcpRequestPresentation {
+  presentation: AcpRequestPresentation
+): boolean {
   const parsed = formSchema.safeParse(params)
-  if (!parsed.success) {
-    throw unsupportedForm()
+  if (!parsed.success || presentation.body.kind !== 'question') {
+    return false
   }
-  const { message, requestedSchema } = parsed.data
-  const properties = requestedSchema.properties
-  const required = new Set(requestedSchema.required)
+  const { properties, required } = parsed.data.requestedSchema
+  if (required?.some((key) => !Object.hasOwn(properties, key))) {
+    return false
+  }
+  const questions = presentation.body.questions ?? []
+  const fits = questions.every((q) => q.options.length <= MAX_JOURNAL_PROMPT_OPTIONS)
+  return fits && questions.length === pairFormFields(properties, new Set(required)).keys.length
+}
+
+/** Each field that gets its own question (`keys`), and the "other" text box that rides on a choice
+ *  field's question instead (`otherKeys`; `otherChoiceKeys` when the choice lists "other"). */
+function pairFormFields(
+  properties: Record<string, Property>,
+  required: ReadonlySet<string>
+): { keys: string[]; otherKeys: Map<string, string>; otherChoiceKeys: Set<string> } {
   const isTextCompanion = (candidate: string): boolean => {
     const other = properties[candidate]
     return (
@@ -179,6 +191,24 @@ export function acpFormElicitationPresentation(
   }
   const companions = new Set(otherKeys.values())
   const keys = Object.keys(properties).filter((key) => !companions.has(key))
+  return { keys, otherKeys, otherChoiceKeys }
+}
+
+/** Keeps form field identity while presenting choices and text on the existing question card.
+ *  With `writeIns`, a choice field without a text companion also takes typed text as its value
+ *  (added to an array's). */
+export function acpFormElicitationPresentation(
+  params: unknown,
+  { writeIns = false }: { writeIns?: boolean } = {}
+): AcpRequestPresentation {
+  const parsed = formSchema.safeParse(params)
+  if (!parsed.success) {
+    throw unsupportedForm()
+  }
+  const { message, requestedSchema } = parsed.data
+  const properties = requestedSchema.properties
+  const required = new Set(requestedSchema.required)
+  const { keys, otherKeys, otherChoiceKeys } = pairFormFields(properties, required)
   if (keys.length === 0) {
     throw unsupportedForm()
   }
@@ -295,36 +325,4 @@ export function acpFormElicitationPresentation(
       return { action: 'accept', content }
     }
   }
-}
-
-const requiredFieldsSchema = lazyZodSchema(() =>
-  z.object({
-    requestedSchema: z.looseObject({
-      properties: z.record(z.string(), z.unknown()),
-      required: z.array(z.unknown()).optional()
-    })
-  })
-)
-
-/** A form the card shows whole; null when Orca can't show it or would cut off a required field. */
-export function wholeFormElicitationPresentation(params: unknown): AcpRequestPresentation | null {
-  let presentation: AcpRequestPresentation
-  try {
-    presentation = acpFormElicitationPresentation(params)
-  } catch {
-    return null
-  }
-  const schema = requiredFieldsSchema.safeParse(params).data?.requestedSchema
-  const properties = schema?.properties ?? {}
-  const requiredCount = new Set(
-    (schema?.required ?? []).filter(
-      (key): key is string => typeof key === 'string' && Object.hasOwn(properties, key)
-    )
-  ).size
-  // Each shown required field is one question that can't be skipped.
-  const shown =
-    presentation.body.kind === 'question'
-      ? (presentation.body.questions ?? []).filter((question) => !question.skippable).length
-      : 0
-  return shown === requiredCount ? presentation : null
 }

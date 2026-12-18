@@ -120,7 +120,11 @@ export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
         const ending = attempt.signal.aborted ? undefined : this.endings.get(id, session.generation)
         throw ending ?? new Error('Pi exited while starting')
       }
-      return { process, acquisitionGeneration: session.generation }
+      return {
+        process,
+        acquisitionGeneration: session.generation,
+        launchAccount: { kind: 'untracked' }
+      }
     } catch (error) {
       if (!session) {
         await piRelay.releaseUnusedPiRelay(relayed)
@@ -201,7 +205,10 @@ export class PiRpcSessionAdapter implements StructuredAgentSessionAdapter {
       session.selected,
       input.key,
       input.value,
-      { signal: input.signal },
+      {
+        signal: input.signal,
+        modelApplied: (model) => session.turns.usage.modelInForce(model)
+      },
       session.optionProof
     )
   }

@@ -62,6 +62,7 @@ async function liveChat(store: AgentSessionRecordStore): Promise<number> {
   await store.proveOwner({
     sessionId: SESSION,
     fence,
+    launchAccount: { kind: 'untracked' },
     link: {
       linkId: 'link-1',
       handle: claudeProviderHandle('provider-1', null),

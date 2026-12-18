@@ -297,6 +297,9 @@ export class BotToolRelay {
       await upstream.body?.cancel()
       if (tries === 2 || answer.bearer === undefined) {
         // A token fresh from the app, or a saved one, was refused: only a new sign-in helps.
+        if (answer.bearer !== undefined) {
+          await this.ask(source, { ...request, refusedFresh: answer.bearer })
+        }
         return answers.answerSignInNeeded(req, res, body, route?.signInNeeded?.(credentialId))
       }
       answer = await this.ask(source, { ...request, rejected: answer.bearer })

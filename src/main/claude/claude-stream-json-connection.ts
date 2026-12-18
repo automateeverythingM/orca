@@ -56,7 +56,7 @@ export type ClaudeStreamJsonConnectionHandlers = {
   canUseTool?: CanUseTool
   /** `request_user_dialog` control; the CLI only emits kinds declared in `supportedDialogKinds`. */
   onUserDialog?: OnUserDialog
-  /** MCP `elicitation/create`; without it the SDK declines every server's form. */
+  /** An MCP server's request for input; without it the SDK declines every one. */
   onElicitation?: ClaudeAgentSdk.OnElicitation
   /** A transport/process fault; a physical root exit arrives marked observed and is followed by onExit. */
   onFault?: (error: Error) => void
@@ -119,8 +119,8 @@ export async function openClaudeStreamJsonConnection(
       pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
       spawnClaudeCodeProcess: spawner.spawn,
       ...spawner.agentEndedCanUseTool(handlers.canUseTool),
-      ...(handlers.onUserDialog ? { onUserDialog: handlers.onUserDialog } : {}),
-      ...(handlers.onElicitation ? { onElicitation: handlers.onElicitation } : {})
+      ...spawner.agentEndedOnElicitation(handlers.onElicitation),
+      ...(handlers.onUserDialog ? { onUserDialog: handlers.onUserDialog } : {})
     }
   })
   // A failed launch also fails the stand-in the SDK holds, which ends the query.

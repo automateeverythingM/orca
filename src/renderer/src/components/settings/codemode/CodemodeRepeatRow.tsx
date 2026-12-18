@@ -4,7 +4,7 @@ import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { formatUiCoarseRelativeTime } from '@/i18n/relative-time-format'
+import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { codemodeErrorMessage } from './codemode-error-message'
 import {
   dismissCodemodeRepeat,
@@ -27,7 +27,7 @@ function scriptLine(repeat: CodemodeRepeat & { kind: 'script' }, now: number, t:
     defaultValue_one: '{{count}} run'
   })
   const last = t('settings.codemode.learn.lastSeen', 'last {{ago}}', {
-    ago: formatUiCoarseRelativeTime(repeat.lastSeen - now)
+    ago: formatUiRelativeTime(repeat.lastSeen - now)
   })
   return `${chatCount(repeat.sessions, t)} · ${runs} · ${last}`
 }

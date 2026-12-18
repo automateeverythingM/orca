@@ -3,7 +3,7 @@ import type React from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { formatUiCoarseRelativeTime } from '@/i18n/relative-time-format'
+import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import type {
   CodemodeLibEntryView,
   CodemodeLibScope
@@ -36,7 +36,7 @@ function usageLine(fn: CodemodeLibEntryView, now: number, t: Translate): string 
   }
   return t('settings.codemode.functions.usedLast', '{{uses}}, last {{ago}}', {
     uses,
-    ago: formatUiCoarseRelativeTime(fn.lastUsedAt - now)
+    ago: formatUiRelativeTime(fn.lastUsedAt - now)
   })
 }
 
